@@ -6,9 +6,9 @@ Dataset: STURM-Flood (Zenodo 10.5281/zenodo.12748982) | seed: 42 | split: strati
 
 | split | tiles | events | S1 tiles | S2 tiles | water % (NoData=99 excluded) | valid px | NoData px |
 |---|---|---|---|---|---|---|---|
-| train | 32 | 8 | 16 | 16 | 26.94% | 508,537 | 15,751 |
-| val | 8 | 2 | 4 | 4 | 25.07% | 127,157 | 3,915 |
-| test | 8 | 2 | 4 | 4 | 29.71% | 127,244 | 3,828 |
+| train | 15935 | 42 | 13898 | 2037 | 17.07% | 261,079,040 | 0 |
+| val | 4276 | 9 | 4172 | 104 | 9.71% | 70,057,984 | 0 |
+| test | 4066 | 9 | 3532 | 534 | 48.17% | 66,617,344 | 0 |
 
 ## Event overlap check
 
