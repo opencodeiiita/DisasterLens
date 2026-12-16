@@ -1,0 +1,7 @@
+# Demo/scratch data — never commit synthetic or real dataset tiles
+demo_dataset/
+STURM-Flood/
+*.zip
+
+# Jupyter
+.ipynb_checkpoints/
