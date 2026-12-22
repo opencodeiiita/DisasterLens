@@ -1,0 +1,3 @@
+sensor,config_id,kernel,C,gamma,class_weight,train_samples,fit_eval_sec,val_accuracy,val_precision,val_recall,val_f1,val_iou,val_roc_auc
+Sentinel1,6,rbf,1.0,scale,balanced,10000,26.77,0.899,0.8766,0.8457,0.8609,0.7557,0.9422
+Sentinel2,3,linear,1.0,n/a,balanced,21600,0.03,0.9045,0.8979,0.9204,0.909,0.8332,0.9273
