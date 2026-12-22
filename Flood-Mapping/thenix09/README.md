@@ -289,4 +289,55 @@ Research paper: https://doi.org/10.1080/20964471.2025.2458714
 Event-based splits: `Flood-Mapping/PRAVIN-952006/splits.csv`
 
 
+## Issue 5: SVM Baseline
+
+### Approach
+
+I trained separate linear SVM models for Sentinel-1 and Sentinel-2 using the same pixel sampling strategy and event-based splits as the Random Forest baseline.
+
+### Configuration
+
+- Random seed: 42
+- Training tiles: Up to 1000 per sensor
+- Validation tiles: Up to 300 per sensor
+- Pixels sampled per tile: 200
+- Model: LinearSVC
+- Feature scaling: StandardScaler
+- C values tested: 0.1, 1 and 10
+- Class weights: Balanced
+- Model selection: Validation F1 score
+
+Class 1 was treated as flooded, while classes 0, 2 and 3 were treated as non-flooded. Other mask values and non-finite features were excluded.
+
+The scalers were fitted only on training data and then applied to validation data. No test pixels were used for training or evaluation.
+
+### Validation Results
+
+| Sensor | Best C | Accuracy | Precision | Recall | F1 | IoU |
+|---|---|---|---|---|---|---|
+| Sentinel-1 | 0.1 | 0.8724 | 0.4074 | 0.8240 | 0.5452 | 0.3748 |
+| Sentinel-2 | 0.1 | 0.8440 | 0.2976 | 0.6094 | 0.3999 | 0.2499 |
+
+### Observations
+
+- Sentinel-1 performed better than Sentinel-2 across all validation metrics.
+- Changing C had very little effect on the results.
+- SVM improved Sentinel-1 F1 from 0.4965 to 0.5452 compared to Random Forest.
+- Random Forest achieved a better F1 score on Sentinel-2.
+- A linear SVM was selected to keep training efficient with approximately 200,000 training pixels per sensor.
+- Nonlinear kernels were not evaluated.
+
+### Saved Files
+
+- `svm_baseline.ipynb`
+- `svm_tuning_results.csv`
+- `svm_validation_comparison.csv`
+- `models/sentinel1_svm.joblib`
+- `models/sentinel2_svm.joblib`
+- `models/sentinel1_scaler.joblib`
+- `models/sentinel2_scaler.joblib`
+
+Both saved models and scalers were reloaded and verified against the original validation predictions.
+
+
 
