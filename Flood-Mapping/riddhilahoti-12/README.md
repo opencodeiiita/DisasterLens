@@ -394,3 +394,34 @@ Large datasets, downloaded imagery archives, checkpoints, and trained model weig
 ---
 
 *This workspace represents an independent experimental contribution to the DisasterLens FloodMapper initiative. The proposed methodology and model selection will be refined based on dataset suitability, experimental findings, and computational feasibility.*
+
+---
+
+## 13. Issue #113 — SVM Baseline (Sentinel-1 & Sentinel-2)
+
+- **Notebook:** [`svm_baseline.ipynb`](./svm_baseline.ipynb)
+- **Split Manifest:** Reuses event-disjoint splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`train`/`val` only; `test` split dropped immediately upon load, zero shared `ems_code` events).
+
+### Methodology & Leakage Prevention
+- **Target & NoData:** Excludes `mask == 99`, non-finite pixels, and Sentinel-1 `(0.0, 0.0)` NoData; maps active flood (`mask == 1`) to `1` and `{0, 2, 3, 4, 5}` to `0`.
+- **Sampling Strategy:** Round-robin tile selection across `ems_code` events (`120` train / `40` val tiles per sensor). Training uses class-stratified per-tile sampling (up to `300` flood + `300` non-flood pixels/tile, capped at `40,000` pixels/sensor); validation uses uniform random sampling (`2,000` pixels/tile) to preserve natural prevalence.
+- **Features:**
+  - **Sentinel-1 (`5`):** `VV`, `VH`, `VV_minus_VH`, `VH_over_VV`, `SAR_mag`.
+  - **Sentinel-2 (`12`):** `B02–B08, B11, B12` plus bounded signed indices `NDWI_signed`, `MNDWI_signed`, `NDVI_signed`.
+- **Scaling:** Separate `StandardScaler` per sensor fitted **exclusively** on `X_train` (`float64`), with assertions verifying zero mutation during `X_val` transform.
+- **Tuning:** Evaluates `LinearSVC` and `SVC(kernel="rbf", gamma="scale")` across `C ∈ {0.1, 1.0, 5.0}` and `class_weight ∈ {None, "balanced"}` on validation F1-score (`RANDOM_SEED = 42`).
+
+### Validation Results & Artifacts
+- **Execution status:** Pending dataset execution (the STURM-Flood GeoTIFF archive is not stored locally; metrics and `models/*.joblib` artifacts are generated when running [`svm_baseline.ipynb`](./svm_baseline.ipynb)).
+- **Saved artifact paths (generated on run):**
+  - `models/svm_sentinel1.joblib` & `models/scaler_sentinel1.joblib`
+  - `models/svm_sentinel2.joblib` & `models/scaler_sentinel2.joblib`
+
+### Reproduction Instructions
+1. Download the [STURM-Flood Dataset](https://zenodo.org/records/12748983) (`Dataset.zip`) and unzip it outside the repository (or uncomment the Google Colab setup cell in [`svm_baseline.ipynb`](./svm_baseline.ipynb)).
+2. Install `rasterio`, `scikit-learn`, `joblib`, `pandas`, and `numpy`.
+3. Set `FLOOD_DATA_DIR` to the extracted `Dataset` directory (containing `Sentinel1/` and `Sentinel2/`), then run all cells in [`svm_baseline.ipynb`](./svm_baseline.ipynb).
+
+### Limitations
+- Pixel-wise SVMs classify each pixel independently without spatial neighborhood context, which can increase false positives on SAR speckle or dark non-water surfaces.
+- Training is capped at `40,000` stratified pixels per sensor for tractable RBF kernel runtime.
