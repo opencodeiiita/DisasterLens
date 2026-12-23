@@ -397,31 +397,32 @@ Large datasets, downloaded imagery archives, checkpoints, and trained model weig
 
 ---
 
-## 13. Issue #113 — SVM Baseline (Sentinel-1 & Sentinel-2)
+## 13. Issue #113 — SVM Baselines (TACO + STURM-Flood)
 
 - **Notebook:** [`svm_baseline.ipynb`](./svm_baseline.ipynb)
-- **Split Manifest:** Reuses event-disjoint splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`train`/`val` only; `test` split dropped immediately upon load, zero shared `ems_code` events).
+- **Split Strategy:** Official TACO `train`/`validation` partitions (`test` untouched) and event-disjoint STURM-Flood splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`train`/`val` only; `test` dropped immediately).
+
+### Dataset Strategy
+1. **Primary Sentinel-1 Dataset — TACO (`isp-uv-es/copernicus-bench-flood-s1-taco`):** `5,000` `224×224` px samples (`3,000` train / `1,000` val / `1,000` test) with 2 pre-event + 1 post-event Sentinel-1 VV/VH acquisitions, Copernicus DEM, per-pixel `valid` mask, and 4-class flood mask separating no water (`0`), permanent water (`1`), newly inundated floodwater (`2`), and invalid (`3`). *TACO is Sentinel-1 only.*
+2. **Secondary Multi-Sensor Dataset — STURM-Flood (`zenodo.org/records/12748983`):** Single-date Sentinel-1 (`2` bands) and Sentinel-2 (`9` bands) `128×128` px tiles for cross-sensor SVM baselines using the Issue #4 / #98 sampling strategy.
+3. **Future Resources (not used in this issue):** UrbanSARFloods, India EOS-RS Flood Proxy Maps, and NDEM.
 
 ### Methodology & Leakage Prevention
-- **Target & NoData:** Excludes `mask == 99`, non-finite pixels, and Sentinel-1 `(0.0, 0.0)` NoData; maps active flood (`mask == 1`) to `1` and `{0, 2, 3, 4, 5}` to `0`.
-- **Sampling Strategy:** Round-robin tile selection across `ems_code` events (`120` train / `40` val tiles per sensor). Training uses class-stratified per-tile sampling (up to `300` flood + `300` non-flood pixels/tile, capped at `40,000` pixels/sensor); validation uses uniform random sampling (`2,000` pixels/tile) to preserve natural prevalence.
-- **Features:**
-  - **Sentinel-1 (`5`):** `VV`, `VH`, `VV_minus_VH`, `VH_over_VV`, `SAR_mag`.
-  - **Sentinel-2 (`12`):** `B02–B08, B11, B12` plus bounded signed indices `NDWI_signed`, `MNDWI_signed`, `NDVI_signed`.
-- **Scaling:** Separate `StandardScaler` per sensor fitted **exclusively** on `X_train` (`float64`), with assertions verifying zero mutation during `X_val` transform.
+- **Experiment A (TACO Sentinel-1, `11` features):** `VV_pre`, `VH_pre`, `VV_post`, `VH_post`, temporal differences (`dVV`, `dVH`), ratios (`ratio_VV`, `ratio_VH`), post-event `VH_over_VV_post`, `SAR_mag_post`, and `DEM`. Excludes `valid != 1` and `flood == 3`; maps `flood == 2` -> `1` and `{0, 1}` -> `0` so permanent water is not confused with floodwater.
+- **Experiment B (STURM-Flood Sentinel-1, `5` features):** `VV`, `VH`, `VV_minus_VH`, `VH_over_VV`, `SAR_mag`.
+- **Experiment C (STURM-Flood Sentinel-2, `12` features):** `B02–B08, B11, B12` + bounded signed indices `NDWI_signed`, `MNDWI_signed`, `NDVI_signed`.
+- **Sampling & Scaling:** Class-stratified per-tile train sampling (capped at `40,000` px/experiment) and uniform validation sampling (`2,000` px/tile). Separate `StandardScaler` per experiment fitted **exclusively** on `X_train` (`float64`), with assertions verifying zero mutation during `X_val` transform.
 - **Tuning:** Evaluates `LinearSVC` and `SVC(kernel="rbf", gamma="scale")` across `C ∈ {0.1, 1.0, 5.0}` and `class_weight ∈ {None, "balanced"}` on validation F1-score (`RANDOM_SEED = 42`).
 
 ### Validation Results & Artifacts
-- **Execution status:** Pending dataset execution (the STURM-Flood GeoTIFF archive is not stored locally; metrics and `models/*.joblib` artifacts are generated when running [`svm_baseline.ipynb`](./svm_baseline.ipynb)).
-- **Saved artifact paths (generated on run):**
-  - `models/svm_sentinel1.joblib` & `models/scaler_sentinel1.joblib`
-  - `models/svm_sentinel2.joblib` & `models/scaler_sentinel2.joblib`
+- **Execution status:** **Pending Google Colab execution.** Neither `taco` (which requires a Linux C++23/CMake/Ninja build), `rasterio`, nor the `3.8 GB` STURM-Flood archive are installed locally on Windows. Validation metrics and `models/*.joblib` artifacts will be populated once [`svm_baseline.ipynb`](./svm_baseline.ipynb) is executed in Colab.
+- **Artifacts generated on run (`models/`):**
+  - `models/svm_taco_s1.joblib` & `models/scaler_taco_s1.joblib`
+  - `models/svm_sturm_s1.joblib` & `models/scaler_sturm_s1.joblib`
+  - `models/svm_sturm_s2.joblib` & `models/scaler_sturm_s2.joblib`
+- **Comparison rule:** TACO and STURM-Flood metrics are not directly comparable as equivalent numbers due to different spatial resolutions, temporal vs. single-date inputs, and permanent-water label separation.
 
-### Reproduction Instructions
-1. Download the [STURM-Flood Dataset](https://zenodo.org/records/12748983) (`Dataset.zip`) and unzip it outside the repository (or uncomment the Google Colab setup cell in [`svm_baseline.ipynb`](./svm_baseline.ipynb)).
-2. Install `rasterio`, `scikit-learn`, `joblib`, `pandas`, and `numpy`.
-3. Set `FLOOD_DATA_DIR` to the extracted `Dataset` directory (containing `Sentinel1/` and `Sentinel2/`), then run all cells in [`svm_baseline.ipynb`](./svm_baseline.ipynb).
-
-### Limitations
-- Pixel-wise SVMs classify each pixel independently without spatial neighborhood context, which can increase false positives on SAR speckle or dark non-water surfaces.
-- Training is capped at `40,000` stratified pixels per sensor for tractable RBF kernel runtime.
+### Reproduction Instructions (Google Colab Recommended)
+1. Open [`svm_baseline.ipynb`](./svm_baseline.ipynb) in Google Colab (CPU runtime is sufficient for SVM).
+2. Uncomment and run the Section 1 Colab setup cell to install `taco`, `rasterio`, `huggingface_hub`, and download `Dataset.zip` (`STURM-Flood`). TACO (`copernicus-bench-flood-s1.zip`) downloads automatically via `hf_hub_download`.
+3. Run all cells in order to train, validate, verify reload parity, and save all 6 `models/*.joblib` artifacts.
