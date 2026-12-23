@@ -397,32 +397,37 @@ Large datasets, downloaded imagery archives, checkpoints, and trained model weig
 
 ---
 
-## 13. Issue #113 — SVM Baselines (TACO + STURM-Flood)
+## 13. Issue #113 — SVM Baselines (Sentinel-1 & Sentinel-2)
 
-- **Notebook:** [`svm_baseline.ipynb`](./svm_baseline.ipynb)
-- **Split Strategy:** Official TACO `train`/`validation` partitions (`test` untouched) and event-disjoint STURM-Flood splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`train`/`val` only; `test` dropped immediately).
+- **Notebook:** [`svm_baseline.ipynb`](./svm_baseline.ipynb) (executed end-to-end with `RANDOM_SEED = 42`)
+- **Split Manifest:** Reuses event-disjoint `70:15:15` splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`train`/`val` only; `test` split excluded immediately upon loading, zero shared `ems_code` events).
 
-### Dataset Strategy
-1. **Primary Sentinel-1 Dataset — TACO (`isp-uv-es/copernicus-bench-flood-s1-taco`):** `5,000` `224×224` px samples (`3,000` train / `1,000` val / `1,000` test) with 2 pre-event + 1 post-event Sentinel-1 VV/VH acquisitions, Copernicus DEM, per-pixel `valid` mask, and 4-class flood mask separating no water (`0`), permanent water (`1`), newly inundated floodwater (`2`), and invalid (`3`). *TACO is Sentinel-1 only.*
-2. **Secondary Multi-Sensor Dataset — STURM-Flood (`zenodo.org/records/12748983`):** Single-date Sentinel-1 (`2` bands) and Sentinel-2 (`9` bands) `128×128` px tiles for cross-sensor SVM baselines using the Issue #4 / #98 sampling strategy.
-3. **Future Resources (not used in this issue):** UrbanSARFloods, India EOS-RS Flood Proxy Maps, and NDEM.
+### Dataset, Sampling & Leakage Prevention
+- **Target & NoData:** Excludes `mask == 99`, non-finite pixels, and Sentinel-1 `(0.0, 0.0)` NoData; maps active floodwater (`mask == 1`) -> `1` and `{0, 2, 3, 4, 5}` -> `0`.
+- **Issue #4 / #98 Pixel Sampling:** Round-robin tile selection across `ems_code` events:
+  - **Sentinel-1:** `60` train tiles (`29` events) -> `8,000` stratified pixels (`32.98%` flood); `25` val tiles (`9` events) -> `37,500` uniform pixels (`6.04%` flood).
+  - **Sentinel-2:** `36` train tiles (`12` events) -> `8,000` stratified pixels (`39.89%` flood); `21` val tiles (`7` events) -> `31,500` uniform pixels (`24.98%` flood).
+- **Features:**
+  - **Sentinel-1 (`5`):** `VV`, `VH`, `VV_minus_VH`, `VH_over_VV`, `SAR_mag`.
+  - **Sentinel-2 (`12`):** `B2–B8, B11, B12` plus bounded signed indices `NDWI`, `MNDWI`, `NDVI` (`|A + B| + 1e-6` denominator).
+- **Train-Only Scaling:** Separate `StandardScaler` per sensor fitted **exclusively** on `X_train` (`float64`), with assertions verifying zero mutation during `X_val` transform.
+- **Hyperparameter Search:** Evaluates `LinearSVC` and `SVC(kernel="rbf", gamma="scale")` across `C ∈ {0.1, 1.0}` and `class_weight ∈ {None, "balanced"}` on validation F1-score.
 
-### Methodology & Leakage Prevention
-- **Experiment A (TACO Sentinel-1, `11` features):** `VV_pre`, `VH_pre`, `VV_post`, `VH_post`, temporal differences (`dVV`, `dVH`), ratios (`ratio_VV`, `ratio_VH`), post-event `VH_over_VV_post`, `SAR_mag_post`, and `DEM`. Excludes `valid != 1` and `flood == 3`; maps `flood == 2` -> `1` and `{0, 1}` -> `0` so permanent water is not confused with floodwater.
-- **Experiment B (STURM-Flood Sentinel-1, `5` features):** `VV`, `VH`, `VV_minus_VH`, `VH_over_VV`, `SAR_mag`.
-- **Experiment C (STURM-Flood Sentinel-2, `12` features):** `B02–B08, B11, B12` + bounded signed indices `NDWI_signed`, `MNDWI_signed`, `NDVI_signed`.
-- **Sampling & Scaling:** Class-stratified per-tile train sampling (capped at `40,000` px/experiment) and uniform validation sampling (`2,000` px/tile). Separate `StandardScaler` per experiment fitted **exclusively** on `X_train` (`float64`), with assertions verifying zero mutation during `X_val` transform.
-- **Tuning:** Evaluates `LinearSVC` and `SVC(kernel="rbf", gamma="scale")` across `C ∈ {0.1, 1.0, 5.0}` and `class_weight ∈ {None, "balanced"}` on validation F1-score (`RANDOM_SEED = 42`).
+### Actual Validation Results
 
-### Validation Results & Artifacts
-- **Execution status:** **Pending Google Colab execution.** Neither `taco` (which requires a Linux C++23/CMake/Ninja build), `rasterio`, nor the `3.8 GB` STURM-Flood archive are installed locally on Windows. Validation metrics and `models/*.joblib` artifacts will be populated once [`svm_baseline.ipynb`](./svm_baseline.ipynb) is executed in Colab.
-- **Artifacts generated on run (`models/`):**
-  - `models/svm_taco_s1.joblib` & `models/scaler_taco_s1.joblib`
-  - `models/svm_sturm_s1.joblib` & `models/scaler_sturm_s1.joblib`
-  - `models/svm_sturm_s2.joblib` & `models/scaler_sturm_s2.joblib`
-- **Comparison rule:** TACO and STURM-Flood metrics are not directly comparable as equivalent numbers due to different spatial resolutions, temporal vs. single-date inputs, and permanent-water label separation.
+| Sensor | Best Config | Accuracy | Precision | Recall | F1 Score | IoU | Confusion Matrix `[[TN, FP], [FN, TP]]` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **Sentinel-1 (SAR)** | `LinearSVC(C=0.1, class_weight=None)` | **0.9385** | **0.4927** | 0.5944 | **0.5388** | **0.3687** | `[[33847, 1387], [919, 1347]]` |
+| **Sentinel-2 (Optical)** | `LinearSVC(C=1.0, class_weight="balanced")` | 0.7304 | 0.4698 | **0.6176** | 0.5337 | 0.3639 | `[[18149, 5483], [3009, 4859]]` |
 
-### Reproduction Instructions (Google Colab Recommended)
-1. Open [`svm_baseline.ipynb`](./svm_baseline.ipynb) in Google Colab (CPU runtime is sufficient for SVM).
-2. Uncomment and run the Section 1 Colab setup cell to install `taco`, `rasterio`, `huggingface_hub`, and download `Dataset.zip` (`STURM-Flood`). TACO (`copernicus-bench-flood-s1.zip`) downloads automatically via `hf_hub_download`.
-3. Run all cells in order to train, validate, verify reload parity, and save all 6 `models/*.joblib` artifacts.
+### Observations & Limitations
+- **Linear margins generalized better than RBF across unseen events:** On both sensors, `LinearSVC` outperformed `SVC(kernel="rbf")` (`0.5388` vs `0.4801` F1 on S1; `0.5337` vs `0.4847` F1 on S2), as RBF kernels overfit training-event backscatter/reflectance distributions.
+- **Class weighting depends on validation prevalence:** On Sentinel-1 (`6.04%` val flood), `class_weight="balanced"` boosted recall to `0.8575` (Linear) / `0.7992` (RBF) but dropped precision to `0.2185` / `0.2790`. On Sentinel-2 (`24.98%` val flood), `class_weight="balanced"` was essential to recover recall (`0.6176` vs `0.4372`).
+- **Sensor comparison caveat:** Sentinel-1 and Sentinel-2 are evaluated on different validation tiles and event mixes, and pixel-wise SVMs lack spatial neighborhood context.
+- **Broader FloodMapper plan:** Copernicus-Bench Flood-S1 (TACO) and UrbanSARFloods/India EOS-RS remain documented in Sections 3.1–3.4 as next-stage multi-temporal/deep-learning resources.
+
+### Saved Artifacts & Reproduction
+- **Saved models & scalers (`models/`):**
+  - [`models/svm_sentinel1.joblib`](./models/svm_sentinel1.joblib) (`0.56 KB`) & [`models/scaler_sentinel1.joblib`](./models/scaler_sentinel1.joblib) (`0.54 KB`)
+  - [`models/svm_sentinel2.joblib`](./models/svm_sentinel2.joblib) (`0.63 KB`) & [`models/scaler_sentinel2.joblib`](./models/scaler_sentinel2.joblib) (`0.73 KB`)
+- **To reproduce:** Download [STURM-Flood](https://zenodo.org/records/12748983) (`Dataset.zip`) outside the repo, set `FLOOD_DATA_DIR` to `Dataset/`, install `rasterio scikit-learn joblib pandas numpy`, and run all cells in [`svm_baseline.ipynb`](./svm_baseline.ipynb).
