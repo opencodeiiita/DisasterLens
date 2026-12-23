@@ -75,12 +75,33 @@ All 5 automated assertions in `create_splits.py` and `event_based_splitting.ipyn
 - **Stronger Ranking on Sentinel-2, Tougher Prevalence on Unseen Events:** Sentinel-2 reaches **0.7619 ROC-AUC** and **42.5% Class-1 flood recall** (driven mainly by `NDWI_signed` `0.185`, `MNDWI_signed` `0.182`, `NDVI_signed` `0.134`, and `B11` `0.118`), whereas its F1 (`0.1092`) is held down by false positives under the `1.09%` positive prevalence of the 3 unseen validation tiles.
 - **SAR Backscatter Limits for Pixel-Only RF:** Sentinel-1 achieves **0.2221 F1** / **0.1249 IoU** (`VH` `0.237` and `VV` `0.226` top importances), but without spatial context a pixel-wise Random Forest struggles with SAR speckle and dark non-water look-alikes — motivating spatial CNN/U-Net models next.
 
+## SVM Baseline (Issue #5 / #113)
+
+### 1. Sampling Parity & Leakage-Free Feature Scaling
+- **Same Pixel Sampling as Issue #4:** Reused the exact event-disjoint `splits.csv` (`train` and `val` only; `test` split untouched), `SEED = 42`, `mask == 99` NoData exclusion, binary water/flood target (`{1, 2, 3} -> 1`, `0 -> 0`), and identical per-sensor feature sets (**Sentinel-1:** `13,291` train / `10,500` val px; **Sentinel-2:** `16,504` train / `4,500` val px).
+- **Train-Only Feature Scaling:** Fitted a separate `StandardScaler` strictly on `X_train` for each sensor (`fit_transform(X_train)`) and applied the frozen training statistics to `X_val` (`transform(X_val)`), verified via `scaler.n_samples_seen_ == len(X_train)` so no validation or test statistics ever leak into scaling.
+
+### 2. Validation Tuning & Sensor Comparison
+
+| Sensor | Best Tuned Hyperparameters | Best Score Thr | Val F1 | Val IoU | Precision | Recall | ROC-AUC | PR-AUC | Flood (Cls 1) Recall | Saved Artifacts |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **Sentinel-1 (SAR)** | `kernel="linear", C=1.0, class_weight="balanced"` | `-0.10` | **0.6138** | **0.4428** | **0.7742** | 0.5085 | **0.8624** | **0.5413** | 0.1250 | `models/svm_sentinel1.joblib` (`0.26 MB`), `models/scaler_sentinel1.joblib` (`0.62 KB`) |
+| **Sentinel-2 (Optical)** | `kernel="rbf", C=1.0, gamma="scale", class_weight="balanced"` | `0.10` | 0.1195 | 0.0635 | 0.0670 | **0.5510** | 0.7810 | 0.0518 | **0.6750** | `models/svm_sentinel2.joblib` (`0.34 MB`), `models/scaler_sentinel2.joblib` (`0.82 KB`) |
+
+### 3. Observations (SVM vs. Random Forest on Identical Validation Pixels)
+- **Large SAR Generalization Jump with Linear SVM:** On Sentinel-1, the train-scaled balanced linear SVM reaches **0.6138 F1** / **0.4428 IoU** / **0.8624 ROC-AUC** (up from `0.2221 F1` / `0.6218 ROC-AUC` for the Issue #4 Random Forest), because a global linear margin over standardized SAR backscatter features avoids overfitting to event-specific speckle patterns that deep trees memorize.
+- **High Active-Flood Recall on Sentinel-2 RBF SVM:** On Sentinel-2, the balanced RBF SVM improves slightly over Random Forest (`0.1195` vs. `0.1092` F1; `0.7810` vs. `0.7619` ROC-AUC) and pushes **Class-1 flood recall to 67.5%** (vs. `42.5%` for RF), though overall F1 remains bounded by the `1.09%` positive prevalence in the unseen validation tiles.
+- **Reproducibility:** Both SVM models and their train-fitted `StandardScaler` objects are saved separately under `models/` and verified by reloading from disk and confirming identical validation scores.
+
 ## Workspace Contents
 - `flood_mapping.ipynb` — Executed EDA notebook covering metadata inventory, `rasterio` GeoTIFF inspection, class imbalance plots, and Sentinel-1 / Sentinel-2 visualizations.
 - `create_splits.py` — Deterministic, event-grouped `70:15:15` splitting script with anti-leakage assertions and NoData-excluded pixel statistics.
 - `splits.csv` — Generated event-grouped split manifest (`24,277` rows).
 - `event_based_splitting.ipynb` — Executed verification notebook with split summary tables, sensor/water distribution charts, and anti-leakage checks.
 - `random_forest_baseline.ipynb` — Executed Random Forest baseline notebook for Sentinel-1 and Sentinel-2 with validation tuning, metrics, confusion matrices, ROC/PR curves, feature importances, and qualitative prediction maps.
+- `svm_baseline.ipynb` — Executed SVM baseline notebook for Sentinel-1 and Sentinel-2 with train-only `StandardScaler`, validation tuning, SVM vs. RF comparison, confusion matrices, ROC/PR curves, and qualitative prediction maps.
 - `models/rf_sentinel1.joblib` & `models/rf_sentinel2.joblib` — Compressed saved tuned Random Forest models.
-- `rf_comparison_summary.json` — Machine-readable validation metrics and feature importance summary.
-- `README.md` — Summary of dataset exploration, event-based splitting, and Random Forest baseline methodology and results.
+- `models/svm_sentinel1.joblib` & `models/svm_sentinel2.joblib` — Compressed saved tuned SVM models.
+- `models/scaler_sentinel1.joblib` & `models/scaler_sentinel2.joblib` — Compressed saved train-fitted `StandardScaler` artifacts.
+- `rf_comparison_summary.json` & `svm_comparison_summary.json` — Machine-readable validation metrics summaries.
+- `README.md` — Summary of dataset exploration, event-based splitting, Random Forest baseline, and SVM baseline methodology and results.
