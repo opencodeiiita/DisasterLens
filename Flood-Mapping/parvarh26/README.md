@@ -70,3 +70,41 @@ See [`flood_mapping.ipynb`](flood_mapping.ipynb) for executable code and embedde
 1. **Regularization beats depth under event-based splits:** Across both sensors, shallower regularized trees (`max_depth=8, min_samples_leaf=10`) outperformed deeper configs (`max_depth=12` or `16`), which overfit training-event backscatter/reflectance distributions and dropped on unseen validation events.
 2. **Stratified train sampling vs `class_weight="balanced"`:** Because stratified per-tile train sampling already provides ~46-47% water pixels, adding `class_weight="balanced"` pushes recall slightly higher (`0.8136` on S1) at the cost of precision (`0.5351`), lowering overall F1.
 3. **SAR vs Optical trade-off:** Sentinel-1 achieved stronger F1 (`0.6831` vs `0.5625`) and ROC-AUC (`0.9034` vs `0.8558`) with high flood recall (`0.7838`), helped by cloud-independent SAR signals and broader event coverage (`29` train events). Sentinel-2 achieved higher precision (`0.8233`) when clear optical water indices (`NDWI`/`MNDWI`) matched, but lower recall (`0.4272`) across unseen cloud/turbidity conditions.
+
+---
+
+## Issue #113 - SVM Baseline (Sentinel-1 & Sentinel-2)
+
+- **Deliverables:**
+  - [`svm_baseline.ipynb`](./svm_baseline.ipynb): Executed end-to-end SVM training, strict train-only `StandardScaler` preprocessing, hyperparameter tuning across linear and RBF kernels, direct comparison with saved Random Forest models on identical validation pixels, ROC curves, confusion matrices, and qualitative flood prediction maps (`RANDOM_SEED = 42`).
+  - [`models/svm_sentinel1.joblib`](./models/svm_sentinel1.joblib) (`297 KB`) & [`models/svm_sentinel2.joblib`](./models/svm_sentinel2.joblib) (`1.2 KB`): Best tuned SVM model bundles.
+  - [`models/scaler_sentinel1.joblib`](./models/scaler_sentinel1.joblib) (`688 B`) & [`models/scaler_sentinel2.joblib`](./models/scaler_sentinel2.joblib) (`872 B`): Fitted `StandardScaler` artifacts (fit strictly on training pixels only).
+  - [`svm_tuning_results.csv`](./svm_tuning_results.csv) & [`svm_validation_comparison.csv`](./svm_validation_comparison.csv): Full 6-config tuning sweep per sensor and best SVM validation summary.
+
+### Sampling, Feature Engineering & Leakage-Free Scaling
+- **Same Split & Sampling Protocol as Issue #98 (`splits.csv`, `test` untouched):**
+  - **Sentinel-1:** `116` train tiles across `29` events (`69,600` pixels, `57.23%` water) and `36` val tiles across `9` events (`90,000` pixels, `36.94%` water). `5` features (`VV`, `VH`, `VV_minus_VH`, `VH_over_VV`, `SAR_mag`).
+  - **Sentinel-2:** `36` train tiles across `12` events (`21,600` pixels, `60.65%` water) and `21` val tiles across `7` events (`52,500` pixels, `51.80%` water). `12` features (`B2-B8, B11, B12`, `NDWI`, `MNDWI`, `NDVI`).
+  - Training uses balanced per-tile stratified sampling (`<= 600` valid pixels/tile) and validation uses uniform random sampling (`<= 2,500` valid pixels/tile), filtering NoData (`99`, S1 `0.0`, S2 `NaN`) upfront.
+- **Train-Only Standardization:** For each sensor, `StandardScaler` is fitted strictly on `X_train` (`mean ~ 0.0`, `std ~ 1.0`) and applied via `.transform()` to `X_val` and full-tile inference. `LinearSVC` and `Nystroem-RBF` train on the full sampled training split (`69,600` S1 / `21,600` S2 pixels), while exact kernel `SVC(rbf)` uses a deterministic stratified `10,000`-pixel subset (`MAX_SVC_TRAIN = 10000`) for tractable quadratic kernel training.
+
+### Validation Results & Comparison Against Random Forest
+
+| Sensor | Best SVM Config | Train Pixels | Val Accuracy | Val Precision | Val Recall | Val F1 | Val IoU | Val ROC-AUC |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Sentinel-1 (SAR)** | `SVC(rbf, C=1.0, gamma=scale, cw=balanced)` | 10,000 | 0.8990 | 0.8766 | 0.8457 | **0.8609** | **0.7557** | **0.9422** |
+| **Sentinel-2 (Optical)** | `LinearSVC(C=1.0, cw=balanced)` | 21,600 | 0.9045 | 0.8979 | 0.9204 | **0.9090** | **0.8332** | **0.9273** |
+
+Evaluated on the **exact same `90,000` (Sentinel-1) and `52,500` (Sentinel-2) validation pixels** as the saved Issue #98 Random Forest models:
+
+| Sensor | Model | Val Accuracy | Val Precision | Val Recall | Val F1 | Val IoU | Val ROC-AUC |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Sentinel-1** | Best SVM (`SVC rbf`) | **0.8990** | **0.8766** | 0.8457 | **0.8609** | **0.7557** | **0.9422** |
+| **Sentinel-1** | Saved RF (`rf_sentinel1.joblib`) | 0.8878 | 0.8360 | **0.8663** | 0.8509 | 0.7405 | 0.9311 |
+| **Sentinel-2** | Best SVM (`LinearSVC`) | **0.9045** | 0.8979 | **0.9204** | **0.9090** | **0.8332** | **0.9273** |
+| **Sentinel-2** | Saved RF (`rf_sentinel2.joblib`) | 0.7474 | **0.9109** | 0.5679 | 0.6997 | 0.5381 | 0.8455 |
+
+*(For reference, Issue #98's archived `rf_validation_comparison.csv` on the original Issue #98 tile subset recorded S1 RF F1 `0.6831` / IoU `0.5187` / AUC `0.9034` and S2 RF F1 `0.5625` / IoU `0.3913` / AUC `0.8558`.)*
+
+1. **Sentinel-1 SAR benefits from non-linear RBF boundaries:** `SVC(rbf, C=1.0, balanced)` achieved the highest S1 validation F1 (`0.8609`) and IoU (`0.7557`), edging out `Nystroem-RBF` (`0.8521`), `LinearSVC` (`0.8510`), and saved RF (`0.8509`) on identical validation pixels.
+2. **Sentinel-2 Optical is strongly separable with Linear SVM:** `LinearSVC(C=1.0, balanced)` reached `0.9090` F1 and `0.8332` IoU in `0.03s`, improving F1 by `+0.2093` over saved RF (`0.6997`) on identical validation pixels because engineered optical water indices (`NDWI`, `MNDWI`, `NDVI`) plus standardized SWIR bands separate water cleanly via linear hyperplanes, whereas RBF kernels (`0.6567-0.7041` F1) degrade under occasional extreme reflectance outliers.

@@ -1,0 +1,13 @@
+sensor,config_id,kernel,C,gamma,class_weight,train_samples,fit_eval_sec,val_accuracy,val_precision,val_recall,val_f1,val_iou,val_roc_auc
+Sentinel1,1,linear,0.1,n/a,None,69600,0.03,0.8648,0.7677,0.9092,0.8325,0.7131,0.9421
+Sentinel1,2,linear,1.0,n/a,None,69600,0.03,0.8648,0.7677,0.9092,0.8325,0.7131,0.9421
+Sentinel1,3,linear,1.0,n/a,balanced,69600,0.03,0.8877,0.8344,0.8683,0.851,0.7406,0.9423
+Sentinel1,4,nystroem-rbf,1.0,0.05,balanced,69600,7.62,0.89,0.8467,0.8577,0.8521,0.7424,0.9376
+Sentinel1,5,rbf,0.5,scale,None,10000,28.57,0.8865,0.8279,0.8747,0.8507,0.7401,0.9405
+Sentinel1,6,rbf,1.0,scale,balanced,10000,26.77,0.899,0.8766,0.8457,0.8609,0.7557,0.9422
+Sentinel2,1,linear,0.1,n/a,None,21600,0.04,0.8915,0.8645,0.9376,0.8996,0.8175,0.928
+Sentinel2,2,linear,1.0,n/a,None,21600,0.05,0.8906,0.863,0.9376,0.8987,0.8161,0.9284
+Sentinel2,3,linear,1.0,n/a,balanced,21600,0.03,0.9045,0.8979,0.9204,0.909,0.8332,0.9273
+Sentinel2,4,nystroem-rbf,1.0,0.05,balanced,21600,2.39,0.729,0.8103,0.6226,0.7041,0.5434,0.7838
+Sentinel2,5,rbf,0.5,scale,None,10000,14.43,0.7059,0.795,0.5826,0.6724,0.5065,0.8122
+Sentinel2,6,rbf,1.0,scale,balanced,10000,14.13,0.7237,0.9212,0.5102,0.6567,0.4889,0.7693
