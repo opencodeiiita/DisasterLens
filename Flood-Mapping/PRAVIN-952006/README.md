@@ -77,20 +77,20 @@ All 5 automated assertions in `create_splits.py` and `event_based_splitting.ipyn
 
 ## SVM Baseline (Issue #5 / #113)
 
-### 1. Sampling Parity & Leakage-Free Feature Scaling
-- **Same Pixel Sampling as Issue #4:** Reused the exact event-disjoint `splits.csv` (`train` and `val` only; `test` split untouched), `SEED = 42`, `mask == 99` NoData exclusion, binary water/flood target (`{1, 2, 3} -> 1`, `0 -> 0`), and identical per-sensor feature sets (**Sentinel-1:** `13,291` train / `10,500` val px; **Sentinel-2:** `16,504` train / `4,500` val px).
+### 1. Active Flood Target (Class 1 Only) & Leakage-Free Feature Scaling
+- **Active Flood Target (`Class 1` Only):** Reused the exact event-disjoint `splits.csv` (`train` and `val` only; `test` split untouched), `SEED = 42`, `mask == 99` NoData exclusion, and identical per-sensor feature sets, treating **only `Class 1` (active flooded areas)** as positive (`y = 1`) and all other valid classes (`0` background, `2–3` permanent water) as negative (`y = 0`) — **Sentinel-1:** `11,943` train (`24.64%` pos) / `10,500` val (`2.36%` pos) px; **Sentinel-2:** `16,165` train (`38.14%` pos) / `4,500` val (`0.89%` pos) px.
 - **Train-Only Feature Scaling:** Fitted a separate `StandardScaler` strictly on `X_train` for each sensor (`fit_transform(X_train)`) and applied the frozen training statistics to `X_val` (`transform(X_val)`), verified via `scaler.n_samples_seen_ == len(X_train)` so no validation or test statistics ever leak into scaling.
 
 ### 2. Validation Tuning & Sensor Comparison
 
 | Sensor | Best Tuned Hyperparameters | Best Score Thr | Val F1 | Val IoU | Precision | Recall | ROC-AUC | PR-AUC | Flood (Cls 1) Recall | Saved Artifacts |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| **Sentinel-1 (SAR)** | `kernel="linear", C=1.0, class_weight="balanced"` | `-0.10` | **0.6138** | **0.4428** | **0.7742** | 0.5085 | **0.8624** | **0.5413** | 0.1250 | `models/svm_sentinel1.joblib` (`0.26 MB`), `models/scaler_sentinel1.joblib` (`0.62 KB`) |
-| **Sentinel-2 (Optical)** | `kernel="rbf", C=1.0, gamma="scale", class_weight="balanced"` | `0.10` | 0.1195 | 0.0635 | 0.0670 | **0.5510** | 0.7810 | 0.0518 | **0.6750** | `models/svm_sentinel2.joblib` (`0.34 MB`), `models/scaler_sentinel2.joblib` (`0.82 KB`) |
+| **Sentinel-1 (SAR)** | `kernel="linear", C=1.0, class_weight="balanced"` | `0.00` | 0.0717 | 0.0372 | 0.0497 | 0.1290 | 0.5741 | 0.0297 | 0.1290 | `models/svm_sentinel1.joblib` (`0.21 MB`), `models/scaler_sentinel1.joblib` (`0.62 KB`) |
+| **Sentinel-2 (Optical)** | `kernel="rbf", C=0.1, gamma="scale", class_weight=None` | `0.55` | **0.2143** | **0.1200** | **0.3750** | **0.1500** | **0.8143** | **0.1136** | **0.1500** | `models/svm_sentinel2.joblib` (`0.36 MB`), `models/scaler_sentinel2.joblib` (`0.82 KB`) |
 
-### 3. Observations (SVM vs. Random Forest on Identical Validation Pixels)
-- **Large SAR Generalization Jump with Linear SVM:** On Sentinel-1, the train-scaled balanced linear SVM reaches **0.6138 F1** / **0.4428 IoU** / **0.8624 ROC-AUC** (up from `0.2221 F1` / `0.6218 ROC-AUC` for the Issue #4 Random Forest), because a global linear margin over standardized SAR backscatter features avoids overfitting to event-specific speckle patterns that deep trees memorize.
-- **High Active-Flood Recall on Sentinel-2 RBF SVM:** On Sentinel-2, the balanced RBF SVM improves slightly over Random Forest (`0.1195` vs. `0.1092` F1; `0.7810` vs. `0.7619` ROC-AUC) and pushes **Class-1 flood recall to 67.5%** (vs. `42.5%` for RF), though overall F1 remains bounded by the `1.09%` positive prevalence in the unseen validation tiles.
+### 3. Observations (Active Flood Detection — Class 1 Only)
+- **Optical Spectral Indices Separate Active Floods Better Than Pixel-Only SAR:** With only `Class 1` treated as positive (separating active floodwater from permanent water `Classes 2–3` and background), Sentinel-2's train-scaled RBF SVM reaches **0.8143 ROC-AUC** and **0.2143 F1** (**0.1200 IoU**, **0.3750 Precision**) despite the strict `0.89%` validation prevalence.
+- **SAR Ambiguity Between Active Floods and Permanent Water:** Sentinel-1's linear SVM drops to `0.0717 F1` / `0.5741 ROC-AUC` under the Class-1-only target because single-pixel SAR backscatter looks nearly identical over flooded land and permanent rivers/open water (`Classes 2–3`) without spatial/temporal context — motivating spatial CNN/U-Net models next.
 - **Reproducibility:** Both SVM models and their train-fitted `StandardScaler` objects are saved separately under `models/` and verified by reloading from disk and confirming identical validation scores.
 
 ## Workspace Contents

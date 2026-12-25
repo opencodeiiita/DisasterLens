@@ -7,9 +7,7 @@
     "val_pixels_per_tile": 1500,
     "nodata_mask_value": 99,
     "positive_mask_classes": [
-      1,
-      2,
-      3
+      1
     ]
   },
   "scaler_type": "StandardScaler (fit on train only)",
@@ -33,23 +31,23 @@
   },
   "pixel_counts": {
     "Sentinel1": {
-      "train_pixels": 13291,
-      "train_pos_pct": 32.29,
+      "train_pixels": 11943,
+      "train_pos_pct": 24.64,
       "val_pixels": 10500,
-      "val_pos_pct": 6.74
+      "val_pos_pct": 2.36
     },
     "Sentinel2": {
-      "train_pixels": 16504,
-      "train_pos_pct": 39.41,
+      "train_pixels": 16165,
+      "train_pos_pct": 38.14,
       "val_pixels": 4500,
-      "val_pos_pct": 1.09
+      "val_pos_pct": 0.89
     }
   },
   "models": {
     "Sentinel1": {
       "artifacts": {
         "model_path": "models/svm_sentinel1.joblib",
-        "model_size_mb": 0.26,
+        "model_size_mb": 0.21,
         "scaler_path": "models/scaler_sentinel1.joblib",
         "scaler_size_kb": 0.62
       },
@@ -59,67 +57,67 @@
         "gamma": "scale",
         "class_weight": "balanced"
       },
-      "n_support_vectors": 11268,
-      "best_threshold": -0.09999999999999987,
+      "n_support_vectors": 9368,
+      "best_threshold": 0.0,
       "val_metrics_default_0": {
         "threshold": 0.0,
-        "f1": 0.5768535262206148,
-        "iou": 0.40533672172808133,
-        "precision": 0.8015075376884422,
-        "recall": 0.4505649717514124,
-        "accuracy": 0.9554285714285714,
-        "roc_auc": 0.8623918464513866,
-        "pr_auc": 0.5413363105952892,
-        "flood_class1_recall": 0.0846774193548387
+        "f1": 0.07174887892376682,
+        "iou": 0.037209302325581395,
+        "precision": 0.049689440993788817,
+        "recall": 0.12903225806451613,
+        "accuracy": 0.9211428571428572,
+        "roc_auc": 0.5741247970498281,
+        "pr_auc": 0.02966122421069494,
+        "flood_class1_recall": 0.12903225806451613
       },
       "val_metrics_tuned": {
-        "threshold": -0.09999999999999987,
-        "f1": 0.6138107416879796,
-        "iou": 0.44280442804428044,
-        "precision": 0.7741935483870968,
-        "recall": 0.5084745762711864,
-        "accuracy": 0.9568571428571429,
-        "roc_auc": 0.8623918464513866,
-        "pr_auc": 0.5413363105952892,
-        "flood_class1_recall": 0.125
+        "threshold": 0.0,
+        "f1": 0.07174887892376682,
+        "iou": 0.037209302325581395,
+        "precision": 0.049689440993788817,
+        "recall": 0.12903225806451613,
+        "accuracy": 0.9211428571428572,
+        "roc_auc": 0.5741247970498281,
+        "pr_auc": 0.02966122421069494,
+        "flood_class1_recall": 0.12903225806451613
       }
     },
     "Sentinel2": {
       "artifacts": {
         "model_path": "models/svm_sentinel2.joblib",
-        "model_size_mb": 0.34,
+        "model_size_mb": 0.36,
         "scaler_path": "models/scaler_sentinel2.joblib",
         "scaler_size_kb": 0.82
       },
       "best_params": {
         "kernel": "rbf",
-        "C": 1.0,
+        "C": 0.1,
         "gamma": "scale",
-        "class_weight": "balanced"
+        "class_weight": null
       },
-      "n_support_vectors": 6511,
-      "best_threshold": 0.10000000000000009,
+      "n_support_vectors": 6917,
+      "best_threshold": 0.5500000000000003,
       "val_metrics_default_0": {
         "threshold": 0.0,
-        "f1": 0.10887096774193548,
-        "iou": 0.057569296375266525,
-        "precision": 0.06040268456375839,
-        "recall": 0.5510204081632653,
-        "accuracy": 0.9017777777777778,
-        "roc_auc": 0.7810122925827261,
-        "pr_auc": 0.051763853917454264,
-        "flood_class1_recall": 0.675
+        "f1": 0.11940298507462686,
+        "iou": 0.06349206349206349,
+        "precision": 0.0851063829787234,
+        "recall": 0.2,
+        "accuracy": 0.9737777777777777,
+        "roc_auc": 0.8143105381165919,
+        "pr_auc": 0.11358275544210929,
+        "flood_class1_recall": 0.2
       },
       "val_metrics_tuned": {
-        "threshold": 0.10000000000000009,
-        "f1": 0.11946902654867257,
-        "iou": 0.06352941176470588,
-        "precision": 0.06699751861042183,
-        "recall": 0.5510204081632653,
-        "accuracy": 0.9115555555555556,
-        "roc_auc": 0.7810122925827261,
-        "pr_auc": 0.051763853917454264,
-        "flood_class1_recall": 0.675
+        "threshold": 0.5500000000000003,
+        "f1": 0.21428571428571427,
+        "iou": 0.12,
+        "precision": 0.375,
+        "recall": 0.15,
+        "accuracy": 0.9902222222222222,
+        "roc_auc": 0.8143105381165919,
+        "pr_auc": 0.11358275544210929,
+        "flood_class1_recall": 0.15
       }
     }
   }
