@@ -93,3 +93,33 @@ Sentinel-2 scored better than Sentinel-1 (IoU 0.289 against 0.177). The SVM was 
 To rerun: install `rasterio numpy pandas matplotlib scikit-learn joblib`, set `FLOOD_DATA_DIR` to the dataset's `Dataset` folder and run `svm.ipynb` from this folder (about 10 minutes).
 
 The code and this section were drafted with Claude; the observations are my own.
+
+## Test-set evaluation (Issue #125)
+Notebook: [`evaluate.ipynb`](evaluate.ipynb). Checkpoints used: [`models/unet_sentinel1.pt`](models/unet_sentinel1.pt) and [`models/unet_sentinel2.pt`](models/unet_sentinel2.pt) (the same files as in my U-Net PR for Issue #124), plus my Random Forest (#98) and SVM (#113) from this folder. Per-tile pixel counts are saved in [`test_counts.csv`](test_counts.csv), so the tables can be rebuilt without re-running the models.
+
+- **What was scored:** all 3,241 Sentinel-1 test tiles (14 events) and all 401 Sentinel-2 test tiles (7 events), 128x128 each. All three models see exactly the same pixels. Flood = mask value 1 only; values 0, 2, 3, 4, 5 count as "not flood". The test masks have no NoData (99) pixels. Nothing was tuned on the test split: the models, settings and checkpoints were all chosen on validation before the test images were opened.
+- **Class balance:** flood is 6.0% of the Sentinel-1 test pixels and 11.9% of the Sentinel-2 ones, so "predict no flood" gets 94% / 88% accuracy with IoU 0. IoU, F1, precision and recall on the flood class are the numbers to read.
+
+| Test (flood class) | IoU | F1 | Precision | Recall | Validation IoU |
+|---|---|---|---|---|---|
+| Sentinel-1 Random Forest | 0.125 | 0.222 | 0.138 | 0.570 | 0.174 |
+| Sentinel-1 SVM | 0.130 | 0.231 | 0.145 | 0.570 | 0.177 |
+| Sentinel-1 U-Net | 0.129 | 0.228 | 0.143 | 0.568 | 0.197 |
+| Sentinel-2 Random Forest | 0.270 | 0.425 | 0.351 | 0.539 | 0.284 |
+| Sentinel-2 SVM | 0.242 | 0.390 | 0.309 | 0.528 | 0.289 |
+| Sentinel-2 U-Net | 0.189 | 0.318 | 0.243 | 0.458 | 0.305 |
+
+**What the results show** (from the notebook output):
+- Every model scored lower on test than on validation. The U-Net dropped the most (S1 -0.068, S2 -0.116); the Random Forest the least (S1 -0.049, S2 -0.014).
+- On Sentinel-1 the three models are practically tied (0.125 to 0.130). On Sentinel-2 the order flipped compared with validation: the Random Forest is best (0.270) and the U-Net is worst (0.189).
+- The test sets are small in events (14 and 7), and one event can swing the pooled score. I redrew the events 2,000 times (bootstrap): the 95% ranges are wide (for example Sentinel-2 U-Net 0.110 to 0.297 and Random Forest 0.195 to 0.401), and they overlap for every pair. The U-Net beat the Random Forest on Sentinel-1 in 98.6% of the redraws, but the gap is only 0.004 IoU, so I do not read it as a real win. On Sentinel-2 the U-Net beat the Random Forest in only 29% of the redraws.
+- Per event the scores vary a lot: Sentinel-1 IoU goes from 0.002 (EMSR414) to about 0.5 (EMSR324). Recall is above 0.9 for some events and about 0.2 for others (EMSR416, the largest flood in the Sentinel-1 test set).
+- **Where the false alarms fall:** about 40% of Sentinel-1 false alarms land on open water, and all models call 97% to 99% of true open-water pixels flood on Sentinel-1. Rivers, reservoirs and lakes are also often called flood. On Sentinel-2 the U-Net's extra false alarms are mostly on ordinary background (77% of its false alarms).
+- Pictures of the same tiles for all three models: [`curves/test_predictions_sentinel1.png`](curves/test_predictions_sentinel1.png), [`curves/test_predictions_sentinel2.png`](curves/test_predictions_sentinel2.png); confusion matrices: [`curves/test_confusion_matrices.png`](curves/test_confusion_matrices.png).
+
+**My observations:**
+Every model scored lower on test than on validation. I think this is because the test events are harder and differ a lot from each other (different land types, water depth, weather and image dates), so some floods look like what the models saw in training and some do not. On Sentinel-2 the U-Net came out worst; its training curves showed overfitting, and the Random Forest is simpler and judges every pixel on its own, so it probably suffers less from it. On Sentinel-1 the three models were almost tied (IoU 0.125 to 0.130). Sentinel-1 gives only 2 radar bands per pixel, so there is little information and the type of model matters less. On Sentinel-1 the models called almost all open water flood, because in radar water looks dark, so open water and flood look the same to them. These are my explanations and I have not tested them directly; with only 14 and 7 test events the differences between models are also within the noise. Next I would train on more data and tune the settings more, and try different methods to find the one that fits best.
+
+To rerun: install `rasterio numpy pandas matplotlib scikit-learn joblib torch`, set `FLOOD_DATA_DIR` to the dataset's `Dataset` folder (with the test images downloaded from the Zenodo record) and run `evaluate.ipynb` from this folder. The SVM pass over all test tiles takes about 2.5 hours; the cached `test_counts.csv` is reused when it is present.
+
+The code and the tables in this section were drafted with Claude; the observations are my own.
