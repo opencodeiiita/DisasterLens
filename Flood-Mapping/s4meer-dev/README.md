@@ -1,7 +1,7 @@
 # FloodMapper Workspace — `s4meer-dev`
 
 **Contributor:** Sameer ([@s4meer-dev](https://github.com/s4meer-dev))  
-**Current Task:** Issue `#6` (`#124` — *Build and Train the U-Net*)
+**Current Task:** Issue `#7` (`#125` — *Evaluate and Compare the Flood Models*)
 
 ---
 
@@ -14,78 +14,89 @@ All experiments use the **STURM-Flood** Sentinel-1 / Sentinel-2 flood mapping da
 
 ### Target Definition & NoData Handling
 - **Positive class (`1`):** `mask == 1` (active floodwater only).
-- **Negative class (`0`):** `{0, 2, 3, 4, 5}` (dry land and permanent water bodies).
-- **Ignored pixels:** `mask == 99` (NoData), non-finite values (`NaN` / `Inf`), and all-zero sensor pixels are masked out in both training loss computation and validation metrics.
+- **Negative class (`0`):** `{0, 2, 3, 4, 5}` (dry land `0` plus permanent water bodies `2–5`: rivers, open water, reservoirs, lakes).
+- **Ignored pixels:** `mask == 99` (NoData), non-finite values (`NaN` / `Inf`), and all-zero sensor pixels are excluded from training, loss computation, and evaluation.
 
 ---
 
 ## Leakage-Free Event Splits (`splits.csv`)
 
-Tiles are partitioned by flood event (`ems_code`) across all `24,277` tiles (`60` events total), with **zero shared events** between `train`, `val`, and `test`. The `test` split stays completely untouched during preprocessing, training, and checkpoint selection.
+Tiles are partitioned strictly by flood event (`ems_code`) across all `24,277` tiles (`60` events total), with **zero shared events** between `train`, `val`, and `test`:
 
-| Split | Events | Total Tiles | Sentinel-1 Tiles | Sentinel-2 Tiles | Flood % (Class 1) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `train` | 33 | 16,964 | 15,165 | 1,799 | 21.70% |
-| `val` | 7 | 3,734 | 3,337 | 397 | 25.43% |
-| `test` | 20 | 3,579 | 3,100 | 479 | 12.91% |
-
----
-
-## Deep Learning: U-Net Segmentation (`unet_segmentation.ipynb`)
-
-### 1. Approach & Preprocessing
-- **Separate Sensor Models:** Sentinel-1 (`2` SAR channels: `VV`, `VH`) and Sentinel-2 (`9` optical bands: `B02`–`B12`) have distinct physical modalities and band counts, so each sensor has its own dedicated `FloodUNet` model and normalization statistics.
-- **Train-Only Standardization:** Per-channel `mean` and `std` are computed strictly from valid pixels in `train`, standardized and clipped to `[-10, 10]` to guard against extreme reflectance spikes, and zeroed at invalid locations. The saved statistics are stored inside each `.pt` checkpoint.
-- **Spatial Augmentation (`train` only):** Random horizontal flips, vertical flips, and `90°` rotations (D4 symmetries) are applied identically to inputs, targets, and valid masks.
-
-### 2. Architecture (`FloodUNet`)
-- **4-Level Encoder:** Channels progress `32 → 64 → 128 → 256` with a `512`-channel bottleneck (`8 × 8` spatial resolution). Each stage uses two `3 × 3` `Conv2d` (`bias=False`) + `BatchNorm2d` + `ReLU` layers, with `Dropout2d` (`0.075` in encoder-4/decoder-4, `0.15` in bottleneck) to curb overfitting.
-- **Decoder & Skip Connections:** Bilinear `2×` upsampling followed by a `1 × 1` projection and skip-connection concatenation (`256 → 128 → 64 → 32`), avoiding transposed-convolution checkerboard artifacts.
-- **Parameter Count:** `7,240,033` (Sentinel-1, `in_channels=2`) and `7,242,049` (Sentinel-2, `in_channels=9`).
-
-### 3. NoData-Masked Loss & Training Settings
-- **Loss Function (`MaskedBCEDiceLoss`):** `0.5 × Masked Pos-Weighted BCE (pos_weight=2.5) + 0.5 × Masked Soft Dice`. Both terms multiply pixel maps by `valid_mask` (`mask != 99` and finite/non-zero), verified via a unit test showing `0.00e+00` loss change and `0.00e+00` gradient at `class 99` locations.
-- **Optimizer & Schedule:** `AdamW(lr=5e-4, weight_decay=1e-4)` with `CosineAnnealingLR(eta_min=1e-6)`, gradient norm clipping (`1.0`), `SEED = 42`, and mixed precision (`AMP`) on an `NVIDIA GeForce RTX 4050 Laptop GPU`.
-- **Training Budget:** `20` epochs (`batch_size=64`) for Sentinel-1; `35` epochs (`batch_size=32`) for Sentinel-2.
-- **Checkpointing:** Best model per sensor saved strictly on highest global validation IoU (`models/unet_sentinel1_best.pt`, `models/unet_sentinel2_best.pt`).
-
-### 4. Validation Results & Comparison with SVM Baseline
-
-| Sensor | Model | Best Epoch | Accuracy | Precision | Recall | F1 Score | IoU | ROC-AUC |
-| --- | --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Sentinel-1 (SAR)** | SVM (RBF Baseline) | — | 0.7463 | 0.5129 | **0.8105** | 0.6283 | 0.4580 | 0.8282 |
-| **Sentinel-1 (SAR)** | **U-Net (PyTorch)** | 10 / 20 | **0.7969** | **0.5941** | 0.7352 | **0.6572** | **0.4894** | **0.8593** |
-| **Sentinel-2 (Optical)** | SVM (RBF Baseline) | — | 0.8401 | 0.5123 | 0.7031 | 0.5927 | 0.4212 | 0.8643 |
-| **Sentinel-2 (Optical)** | **U-Net (PyTorch)** | 12 / 35 | **0.9100** | **0.7145** | **0.7593** | **0.7362** | **0.5826** | **0.9189** |
-
-### Observations
-- **Multi-scale spatial context helps most on optical imagery:** Sentinel-2 U-Net jumped by **+0.1614 IoU** (`0.4212 → 0.5826`) and **+0.1435 F1** (`0.5927 → 0.7362`) over the pixel-wise RBF SVM, cleanly separating flooded fields from shadows and dark surfaces using spatial neighborhood structure.
-- **Noise suppression on SAR backscatter:** On Sentinel-1, U-Net raised validation IoU (`0.4580 → 0.4894`), precision (`0.5129 → 0.5941`), and accuracy (`0.7463 → 0.7969`), trading a small amount of raw recall for much cleaner, contiguous flood boundaries with fewer isolated speckle false positives.
-- **Balancing class imbalance (`pos_weight=2.5`):** Because active floodwater makes up ~`21.7%` of training pixels, weighting positive pixels in masked BCE alongside Soft Dice kept precision and recall well balanced at the standard `0.5` probability threshold.
-- **Best-IoU checkpoint selection is critical:** Sentinel-2 (`1,799` train tiles across `33` events, `397` val tiles across `7` events) peaks at epoch `12` (`0.5826` IoU) before oscillating and overfitting to training events in later epochs, making validation-IoU checkpointing essential.
-
-### U-Net Visuals
-- [`plots/unet_training_curves.png`](./plots/unet_training_curves.png) — Train/validation loss, IoU, and F1 curves across epochs with best-IoU checkpoints marked.
-- [`plots/unet_vs_svm_comparison.png`](./plots/unet_vs_svm_comparison.png) — Side-by-side validation metric comparison against the SVM baseline.
-- [`plots/unet_qualitative_overlays.png`](./plots/unet_qualitative_overlays.png) — Qualitative flood probability, binary prediction, and TP/FP/FN error maps on unseen validation events.
+| Split | Events | Total Tiles | Sentinel-1 Tiles | Sentinel-2 Tiles | Flood % (Class 1) | Role |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `train` | 33 | 16,964 | 15,165 | 1,799 | 21.70% | Model fitting & train-only stats |
+| `val` | 7 | 3,734 | 3,337 | 397 | 25.43% | Hyperparameter & checkpoint selection |
+| `test` | 20 | 3,579 | 3,100 | 479 | 12.91% | **Final unseen evaluation only** |
 
 ---
 
-## SVM Baseline Summary (`svm_baseline.ipynb`)
+## Final Test Evaluation & Model Comparison (`model_evaluation.ipynb`)
 
-1. Balanced stratified training sampling (`8,000` training pixels per sensor) and full-tile unstratified validation sampling (`200,220` S1 pixels; `119,100` S2 pixels) with `9` SAR features (`S1`) and `15` optical/spectral features (`S2`).
-2. `StandardScaler` fitted strictly on training pixels; `SVC(kernel='rbf', C=0.1, gamma='scale')` selected on validation F1/IoU.
-3. Saved models, scalers, and plots reside under `models/`, `plots/`, `svm_tuning_results.csv`, and `svm_validation_comparison.csv`.
+### Evaluation Setup & Consistency
+- **Same target & splits across all models:** Random Forest (`rf_sentinel1.joblib`, `rf_sentinel2.joblib`), RBF SVM (`svm_sentinel1.joblib`, `svm_sentinel2.joblib` + train-fitted `StandardScaler`), and U-Net (`unet_sentinel1_best.pt`, `unet_sentinel2_best.pt`) are all trained for `mask == 1` active floodwater using the exact same `train` / `val` splits.
+- **Matched-pixel comparison across all 3,579 test tiles:** All three models are scored on the **exact same valid pixel coordinates** (`310,000` pixels across `3,100` Sentinel-1 tiles; `143,700` pixels across `479` Sentinel-2 tiles) with `mask == 99` strictly excluded.
+- **Full-tile cross-verification:** Random Forest and U-Net are additionally verified across **100% of valid test pixels** (`50,790,400` Sentinel-1 pixels; `7,847,296` Sentinel-2 pixels), matching the matched-pixel scores within `0.001` IoU.
+
+### Test Set Results (Unseen Flood Events)
+
+| Sensor | Model | Accuracy | Precision | Recall | Specificity | F1 Score | IoU | ROC-AUC | PR-AUC | Speed (ms/tile) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Sentinel-1 (SAR)** | Random Forest | **0.7577** | **0.2755** | 0.6106 | **0.7781** | 0.3797 | 0.2343 | 0.7376 | 0.2291 | 55.19 ms |
+| **Sentinel-1 (SAR)** | SVM (RBF) | 0.7132 | 0.2640 | **0.7620** | 0.7065 | **0.3922** | **0.2439** | 0.7609 | **0.2834** | 2,203.22 ms |
+| **Sentinel-1 (SAR)** | U-Net (PyTorch) | 0.7357 | 0.2657 | 0.6675 | 0.7451 | 0.3801 | 0.2347 | **0.7636** | 0.2333 | **3.10 ms** |
+| **Sentinel-2 (Optical)** | Random Forest | 0.7971 | 0.4612 | 0.8442 | 0.7870 | 0.5965 | 0.4250 | 0.8625 | 0.4871 | 55.54 ms |
+| **Sentinel-2 (Optical)** | SVM (RBF) | 0.8275 | 0.5086 | **0.8525** | 0.8221 | **0.6371** | **0.4675** | **0.8866** | 0.5438 | 2,187.13 ms |
+| **Sentinel-2 (Optical)** | U-Net (PyTorch) | **0.8301** | **0.5152** | 0.7373 | **0.8501** | 0.6066 | 0.4353 | 0.8839 | **0.5904** | **3.69 ms** |
+
+**100% Full-Tile Verification (RF vs. U-Net):**
+- **Sentinel-1 (`50,790,400` valid px):** Random Forest `IoU = 0.2355` (`F1 = 0.3812`) vs. U-Net `IoU = 0.2365` (`F1 = 0.3826`).
+- **Sentinel-2 (`7,847,296` valid px):** Random Forest `IoU = 0.4252` (`F1 = 0.5967`) vs. U-Net `IoU = 0.4362` (`F1 = 0.6074`).
+
+---
+
+### Key Observations: Model Strengths & Limitations
+
+1. **Sentinel-2 consistently outperforms Sentinel-1 across all three models:**
+   - Optical spectral bands plus water indices (`NDWI`, `MNDWI`, `NDVI`) separate floodwater from land far more cleanly (`0.4250–0.4675` IoU, `0.8625–0.8866` ROC-AUC) than noisy single-date SAR backscatter (`0.2343–0.2439` IoU, `0.7376–0.7636` ROC-AUC). However, Sentinel-1 remains essential under heavy cloud cover where optical imagery fails.
+2. **Precision/Specificity vs. Recall trade-off between SVM and U-Net:**
+   - **SVM (RBF)** achieved the highest recall (`0.7620` S1, `0.8525` S2), giving it the highest hard-threshold IoU on the test split (`0.2439` S1, `0.4675` S2). Its drawback is **extreme inference latency** (`~2.2–2.7 s` per `128 × 128` tile across 12 CPU threads due to ~5,000 support vectors) and noisy pixel-level borders.
+   - **U-Net (PyTorch)** achieved the highest **Accuracy (`0.8301`)**, **Precision (`0.5152`)**, **Specificity (`0.8501`)**, and **PR-AUC (`0.5904`)** on Sentinel-2, the highest **ROC-AUC (`0.7636`)** on Sentinel-1, and runs at **`3.10–3.69 ms/tile`** on GPU (**~600–700× faster** than RBF SVM) with smooth, spatially coherent flood masks.
+   - **Random Forest** sits cleanly in the middle—fast to train, compact (`~4.1–4.5 MB`), and competitive on dry-land precision (`9.4%` dry-land FPR on S1), though its predictions show visible salt-and-pepper speckle on heterogeneous SAR scenes.
+
+---
+
+### Common Errors & Failure Analysis
+
+1. **Permanent Water (`classes 2–5`) Confusion is the #1 Source of False Positives:**
+   - Breaking down false positives separately on **Dry Land (`class 0`)** vs. **Permanent Water (`classes 2–5`: rivers, lakes, reservoirs)** reveals why precision drops on unseen events:
+     - **Sentinel-1 Dry Land FPR:** RF `9.4%`, U-Net `12.1%`, SVM `13.9%` — **Permanent Water FPR:** RF `75.1%`, U-Net `80.8%`, SVM `93.1%`.
+     - **Sentinel-2 Dry Land FPR:** U-Net `10.8%`, SVM `13.5%`, RF `17.2%` — **Permanent Water FPR:** U-Net `80.7%`, SVM `85.8%`, RF `86.2%`.
+   - With single-date imagery alone (no pre-flood reference image or permanent water layer), rivers and lakes look physically identical to active floodwater. U-Net has the lowest dry-land and permanent-water FPR on Sentinel-2 (`10.8%` / `80.7%`), and visibly suppresses river false alarms on scenes like `EMSR471`.
+2. **Test Set Class-Prevalence Shift (`val` 25.43% → `test` 12.91% flood):**
+   - Because floodwater is roughly half as common in the `test` split as in `val` (and several test events such as `EMSR460` at `0.33%` and `EMSR471` at `1.20%` have sparse floodwater), false positives on dry land/rivers penalize IoU and Precision much more heavily than on validation.
+3. **Hard Events (`ems_code`):**
+   - Large, clear riverine floods like `EMSR554` (`32.44%` flood, S2 IoU `0.63–0.73`) and `EMSR424` (`21–23%` flood, S1 IoU `0.36–0.41`, S2 IoU `0.42–0.46`) score well across all models, whereas sparse or SAR-shadow-heavy events like `EMSR460`, `EMSR518`, and `EMSR438` (`<5%` flood or dominated by permanent water) remain challenging without pre-flood baselines.
+
+---
+
+### Evaluation Visuals
+- [`plots/eval_metrics_comparison.png`](./plots/eval_metrics_comparison.png) — Side-by-side test metrics for Random Forest, SVM, and U-Net across both sensors.
+- [`plots/eval_confusion_matrices.png`](./plots/eval_confusion_matrices.png) — Normalized (%) and raw-count confusion matrices for all 6 sensor × model pairs.
+- [`plots/eval_roc_pr_curves.png`](./plots/eval_roc_pr_curves.png) — Overlaid ROC and Precision-Recall curves on the unseen test split.
+- [`plots/eval_error_breakdown.png`](./plots/eval_error_breakdown.png) — False positive breakdown: Dry Land (`class 0`) vs. Permanent Water (`classes 2–5`).
+- [`plots/eval_per_event_iou.png`](./plots/eval_per_event_iou.png) — Per-event IoU comparison across unseen test `ems_code` activations.
+- [`plots/eval_qualitative_s1.png`](./plots/eval_qualitative_s1.png) & [`plots/eval_qualitative_s2.png`](./plots/eval_qualitative_s2.png) — Full-tile prediction-vs-ground-truth maps for all 3 models on Sentinel-1 and Sentinel-2 test scenes.
 
 ---
 
 ## Workspace Contents
 
-- [`unet_segmentation.ipynb`](./unet_segmentation.ipynb) — End-to-end executed Jupyter notebook for Sentinel-1 and Sentinel-2 U-Net training, validation, and visualization.
-- [`unet_training_history.csv`](./unet_training_history.csv) — Epoch-by-epoch training and validation metrics for both sensors.
-- [`unet_validation_comparison.csv`](./unet_validation_comparison.csv) — Final validation metrics and checkpoint metadata for both U-Net models.
-- [`svm_baseline.ipynb`](./svm_baseline.ipynb) — Executed Jupyter notebook from Issue `#113` (SVM baseline).
+- [`model_evaluation.ipynb`](./model_evaluation.ipynb) — Complete executed evaluation and comparison notebook for Issue `#7` (`#125`).
+- [`test_evaluation_metrics.csv`](./test_evaluation_metrics.csv), [`test_full_tile_verification.csv`](./test_full_tile_verification.csv), [`test_per_event_metrics.csv`](./test_per_event_metrics.csv) — Logged test metrics, 100%-pixel cross-checks, and per-event scores.
+- [`unet_segmentation.ipynb`](./unet_segmentation.ipynb), [`unet_training_history.csv`](./unet_training_history.csv), [`unet_validation_comparison.csv`](./unet_validation_comparison.csv) — U-Net training notebook and logs (Issue `#6` / `#124`).
+- [`svm_baseline.ipynb`](./svm_baseline.ipynb), [`svm_tuning_results.csv`](./svm_tuning_results.csv), [`svm_validation_comparison.csv`](./svm_validation_comparison.csv) — SVM baseline notebook and logs (Issue `#5` / `#113`).
 - [`splits.csv`](./splits.csv) — Leakage-free event-based train/val/test split manifest (`24,277` tiles across `60` events).
-- [`models/`](./models/) — Saved U-Net checkpoints (`unet_sentinel1_best.pt`, `unet_sentinel2_best.pt`) and SVM/scaler artifacts.
-- [`plots/`](./plots/) — U-Net training curves, model comparison charts, qualitative overlays, and SVM baseline plots.
+- [`models/`](./models/) — Trained models for all 3 families (`rf_*.joblib`, `svm_*.joblib`, `scaler_*.joblib`, `unet_*_best.pt`).
+- [`plots/`](./plots/) — All test evaluation, confusion matrix, ROC/PR, error analysis, and qualitative overlay figures.
 - [`flood_mapping.ipynb`](./flood_mapping.ipynb) — Initial workspace setup notebook from Issue `#1`.
