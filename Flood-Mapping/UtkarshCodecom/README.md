@@ -93,3 +93,53 @@ Sentinel-2 scored better than Sentinel-1 (IoU 0.289 against 0.177). The SVM was 
 To rerun: install `rasterio numpy pandas matplotlib scikit-learn joblib`, set `FLOOD_DATA_DIR` to the dataset's `Dataset` folder and run `svm.ipynb` from this folder (about 10 minutes).
 
 The code and this section were drafted with Claude; the observations are my own.
+
+
+## U-Net (Issue #124, PR first line `Issue : #6`)
+
+**Task and data.** Flood = mask value 1, everything else is "not flood" (same target as my Random Forest and SVM). Mask value 99 (NoData) is ignored. Train and validation tiles come from `PRAVIN-952006/splits.csv` (event-based split). The test rows are removed as soon as the table is read, so the test set is never loaded. Each band is standardised with the mean and standard deviation of the train tiles. Tiles on my disk: Sentinel-1 632 train / 215 val, Sentinel-2 607 train / 208 val (every tile is 128 x 128).
+
+**Architecture.** A standard U-Net: four steps down (128, 64, 32, 16, 8 pixels wide, with 16, 32, 64, 128, 256 channels), then four steps up. At each size the decoder gets the encoder's feature map of the same size through a skip connection. Each block is two 3x3 convolutions with batch norm and ReLU. About 1.94 million weights per model, two output channels (not flood / flood).
+
+**Loss ignores class 99.** `CrossEntropyLoss(ignore_index=99)`. The notebook has a small check: changing the predictions on the 99-pixels leaves the loss unchanged.
+
+**Training settings.** AdamW, one-cycle learning rate (maximum 0.002), batch of 16, 40 epochs, flips and 90-degree turns as augmentation, seed 42. The best checkpoint is the epoch with the highest validation IoU. I tried six settings per sensor: three weights on flood pixels in the loss (1, square root of the class ratio, full class ratio) times two regularisation settings (`plain`, and `reg` with dropout 0.2 and weight decay 0.01).
+
+**Why `reg` exists.** My first run was 80 epochs, plain only. The training loss kept going down while the validation IoU went down too (Sentinel-1 fell from about 0.18 to 0.04 to 0.14), so the network was memorising the training events. I shortened training to 40 epochs and added dropout and stronger weight decay.
+
+### Results (validation, flood class)
+
+| | IoU | F1 | Precision | Recall |
+|---|---|---|---|---|
+| Sentinel-1 Random Forest | 0.174 | 0.296 | 0.188 | 0.695 |
+| Sentinel-1 SVM | 0.177 | 0.300 | 0.192 | 0.687 |
+| **Sentinel-1 U-Net** (`full/reg`, epoch 17) | **0.197** | 0.329 | 0.215 | 0.708 |
+| Sentinel-2 Random Forest | 0.284 | 0.443 | 0.468 | 0.420 |
+| Sentinel-2 SVM | 0.289 | 0.448 | 0.488 | 0.414 |
+| **Sentinel-2 U-Net** (`sqrt/plain`, epoch 40) | **0.305** | 0.467 | 0.415 | 0.533 |
+
+Checkpoints: `models/unet_sentinel1.pt`, `models/unet_sentinel2.pt` (7.8 MB each; they hold the weights, the band means and standard deviations, and the settings). Training curves: `curves/unet_sentinel1.png`, `curves/unet_sentinel2.png`, and `curves/unet_loss_settings.png` (all six settings). The per-epoch numbers are in `curves/*_history.csv`, and `curves/*_predictions.png` show validation tiles.
+
+### How much to trust these numbers
+
+The validation set is only 11 events per sensor and the IoU moves a lot from epoch to epoch, so "best epoch" flatters the model. A steadier figure is the average over the last 10 epochs (the notebook has the full table):
+
+| | best epoch | mean of last 10 epochs |
+|---|---|---|
+| Sentinel-1 `full/reg` (kept) | 0.197 | 0.139 |
+| Sentinel-1 `sqrt/reg` (steadiest) | 0.196 | 0.180 |
+| Sentinel-2 `sqrt/plain` (kept) | 0.305 | 0.281 |
+
+The U-Net is ahead of the Random Forest and SVM by about 0.02 IoU at its best epoch, which is a small margin on this validation set. The Random Forest and SVM were also tuned on the same validation tiles. The test set is untouched, so none of this is a final score (that is Issue #125).
+
+### What I noticed in the results
+* Without any extra weight on flood pixels, Sentinel-1 collapses (IoU about 0.03 at the end). Weight 1 (`none`) is the worst setting in both sensors.
+* Dropout and weight decay made Sentinel-1 steadier (`sqrt/reg` stays near 0.18) but did not help Sentinel-2.
+* In the prediction pictures the U-Net follows river lines and ponds much more closely than the pixel-by-pixel models could. Its typical mistake is to call a large dark water body flood (one Sentinel-1 validation tile has a huge lake marked as flood where the true flood is a thin strip), and on some Sentinel-2 tiles it finds nothing at all.
+
+### My observations
+1. The U-Net is slightly better than the Random Forest and SVM, by about 0.02 IoU. That is not a big difference, and it does not surprise me.
+2. Sentinel-2 was steadier than Sentinel-1. For Sentinel-1 the best IoU came early (epoch 2 to 18) and then went down while training continued, so the network started memorising the training events. Sentinel-2 stayed higher at the end (average of the last 10 epochs about 0.21 to 0.28, against 0.02 to 0.18 for Sentinel-1), and its best epochs were between 16 and 40.
+3. The Random Forest had the lowest IoU of the three model types. Among the U-Net settings the worst was weight 1 (no extra weight on flood pixels): Sentinel-1 fell to about 0.03 IoU at the end. I think this is because flood is only a small part of the pixels.
+4. In the Sentinel-1 prediction pictures the U-Net marked a large dark area (a lake) as flood, where the real flood was only a thin strip. Water looks dark in radar images, so a lake and a flood both look dark and the model cannot tell them apart.
+5. Next I would get more training data (more events) and keep testing different models and settings again and again, for example training both sensors together.
