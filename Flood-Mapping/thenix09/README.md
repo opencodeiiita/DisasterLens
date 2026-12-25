@@ -180,9 +180,9 @@ Sentinel-2 features: 9 bands
 
 Class 1 was treated as flooded.
 
-Classes 0, 2 and 3 were treated as non-flooded.
+Classes 0, 2, 3, 4 and 5 were treated as non-flooded.
 
-Other mask classes, including reservoirs, lakes and NoData, were excluded.
+Reservoirs and lakes are included as non-flood samples. NoData (99) and other unsupported mask values are excluded.
 
 Non-finite feature values were removed.
 
@@ -192,9 +192,9 @@ Non-finite feature values were removed.
 
 |---|---:|---:|
 
-| Sentinel-1 | 199326 | 58428 |
+| Sentinel-1 | 200000 | 60000 |
 
-| Sentinel-2 | 200000 | 59400 |
+| Sentinel-2 | 200000 | 60000 |
 
 
 
@@ -226,15 +226,15 @@ Balanced class weights were used to address class imbalance. The minimum samples
 
 |---|---:|---:|
 
-| Accuracy | 0.8450 | 0.9178 |
+| Accuracy | 0.7426 | 0.8976 |
 
-| Precision | 0.3555 | 0.5170 |
+| Precision | 0.2196 | 0.4165 |
 
-| Recall | 0.8229 | 0.5546 |
+| Recall | 0.8349 | 0.5472 |
 
-| F1 Score | 0.4965 | 0.5351 |
+| F1 Score | 0.3478 | 0.4730 |
 
-| IoU | 0.3302 | 0.3653 |
+| IoU | 0.2105 | 0.3097 |
 
 
 
@@ -307,7 +307,7 @@ I trained separate linear SVM models for Sentinel-1 and Sentinel-2 using the sam
 - Class weights: Balanced
 - Model selection: Validation F1 score
 
-Class 1 was treated as flooded, while classes 0, 2 and 3 were treated as non-flooded. Other mask values and non-finite features were excluded.
+Class 1 was treated as flooded, while classes 0, 2, 3, 4 and 5 were treated as non-flooded. Other mask values and non-finite features were excluded.
 
 The scalers were fitted only on training data and then applied to validation data. No test pixels were used for training or evaluation.
 
@@ -315,14 +315,14 @@ The scalers were fitted only on training data and then applied to validation dat
 
 | Sensor | Best C | Accuracy | Precision | Recall | F1 | IoU |
 |---|---|---|---|---|---|---|
-| Sentinel-1 | 0.1 | 0.8724 | 0.4074 | 0.8240 | 0.5452 | 0.3748 |
-| Sentinel-2 | 0.1 | 0.8440 | 0.2976 | 0.6094 | 0.3999 | 0.2499 |
+| Sentinel-1 | 0.1 | 0.8146 | 0.2838 | 0.8240 | 0.4222 | 0.2675 |
+| Sentinel-2 | 0.1 | 0.8183 | 0.2561 | 0.6108 | 0.3609 | 0.2201 |
 
 ### Observations
 
-- Sentinel-1 performed better than Sentinel-2 across all validation metrics.
+- Sentinel-1 achieved higher precision, recall, F1 and IoU than Sentinel-2.
 - Changing C had very little effect on the results.
-- SVM improved Sentinel-1 F1 from 0.4965 to 0.5452 compared to Random Forest.
+- SVM achieved a Sentinel-1 F1 of 0.4222 compared to Random Forest's 0.3478.
 - Random Forest achieved a better F1 score on Sentinel-2.
 - A linear SVM was selected to keep training efficient with approximately 200,000 training pixels per sensor.
 - Nonlinear kernels were not evaluated.
