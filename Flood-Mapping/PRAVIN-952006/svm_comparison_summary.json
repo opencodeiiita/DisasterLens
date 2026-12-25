@@ -1,0 +1,124 @@
+{
+  "sampling_config": {
+    "seed": 42,
+    "train_max_pos_per_tile": 1000,
+    "train_max_neg_per_tile": 1000,
+    "train_global_cap": 80000,
+    "val_pixels_per_tile": 1500,
+    "nodata_mask_value": 99,
+    "positive_mask_classes": [
+      1
+    ]
+  },
+  "scaler_type": "StandardScaler (fit on train only)",
+  "tile_counts": {
+    "Sentinel1_train": {
+      "tiles": 9,
+      "events": 8
+    },
+    "Sentinel1_val": {
+      "tiles": 7,
+      "events": 4
+    },
+    "Sentinel2_train": {
+      "tiles": 10,
+      "events": 6
+    },
+    "Sentinel2_val": {
+      "tiles": 3,
+      "events": 3
+    }
+  },
+  "pixel_counts": {
+    "Sentinel1": {
+      "train_pixels": 11943,
+      "train_pos_pct": 24.64,
+      "val_pixels": 10500,
+      "val_pos_pct": 2.36
+    },
+    "Sentinel2": {
+      "train_pixels": 16165,
+      "train_pos_pct": 38.14,
+      "val_pixels": 4500,
+      "val_pos_pct": 0.89
+    }
+  },
+  "models": {
+    "Sentinel1": {
+      "artifacts": {
+        "model_path": "models/svm_sentinel1.joblib",
+        "model_size_mb": 0.21,
+        "scaler_path": "models/scaler_sentinel1.joblib",
+        "scaler_size_kb": 0.62
+      },
+      "best_params": {
+        "kernel": "linear",
+        "C": 1.0,
+        "gamma": "scale",
+        "class_weight": "balanced"
+      },
+      "n_support_vectors": 9368,
+      "best_threshold": 0.0,
+      "val_metrics_default_0": {
+        "threshold": 0.0,
+        "f1": 0.07174887892376682,
+        "iou": 0.037209302325581395,
+        "precision": 0.049689440993788817,
+        "recall": 0.12903225806451613,
+        "accuracy": 0.9211428571428572,
+        "roc_auc": 0.5741247970498281,
+        "pr_auc": 0.02966122421069494,
+        "flood_class1_recall": 0.12903225806451613
+      },
+      "val_metrics_tuned": {
+        "threshold": 0.0,
+        "f1": 0.07174887892376682,
+        "iou": 0.037209302325581395,
+        "precision": 0.049689440993788817,
+        "recall": 0.12903225806451613,
+        "accuracy": 0.9211428571428572,
+        "roc_auc": 0.5741247970498281,
+        "pr_auc": 0.02966122421069494,
+        "flood_class1_recall": 0.12903225806451613
+      }
+    },
+    "Sentinel2": {
+      "artifacts": {
+        "model_path": "models/svm_sentinel2.joblib",
+        "model_size_mb": 0.36,
+        "scaler_path": "models/scaler_sentinel2.joblib",
+        "scaler_size_kb": 0.82
+      },
+      "best_params": {
+        "kernel": "rbf",
+        "C": 0.1,
+        "gamma": "scale",
+        "class_weight": null
+      },
+      "n_support_vectors": 6917,
+      "best_threshold": 0.5500000000000003,
+      "val_metrics_default_0": {
+        "threshold": 0.0,
+        "f1": 0.11940298507462686,
+        "iou": 0.06349206349206349,
+        "precision": 0.0851063829787234,
+        "recall": 0.2,
+        "accuracy": 0.9737777777777777,
+        "roc_auc": 0.8143105381165919,
+        "pr_auc": 0.11358275544210929,
+        "flood_class1_recall": 0.2
+      },
+      "val_metrics_tuned": {
+        "threshold": 0.5500000000000003,
+        "f1": 0.21428571428571427,
+        "iou": 0.12,
+        "precision": 0.375,
+        "recall": 0.15,
+        "accuracy": 0.9902222222222222,
+        "roc_auc": 0.8143105381165919,
+        "pr_auc": 0.11358275544210929,
+        "flood_class1_recall": 0.15
+      }
+    }
+  }
+}
