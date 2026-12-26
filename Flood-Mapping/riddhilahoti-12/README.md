@@ -394,3 +394,35 @@ Large datasets, downloaded imagery archives, checkpoints, and trained model weig
 ---
 
 *This workspace represents an independent experimental contribution to the DisasterLens FloodMapper initiative. The proposed methodology and model selection will be refined based on dataset suitability, experimental findings, and computational feasibility.*
+
+---
+
+## 13. Issue #124 (Issue #6) — U-Net Flood Segmentation (Sentinel-1 & Sentinel-2)
+
+- **Notebook:** [`unet_segmentation.ipynb`](./unet_segmentation.ipynb) (executed end-to-end with `PyTorch 2.16.0+cpu`, `RANDOM_SEED = 42`)
+- **Split Manifest:** Reuses event-disjoint `70:15:15` splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`train`/`val` only; `test` split excluded, zero shared `ems_code` events):
+  - **Sentinel-1:** `60` train tiles (`29` events) | `25` val tiles (`9` events)
+  - **Sentinel-2:** `36` train tiles (`12` events) | `21` val tiles (`7` events)
+
+### Architecture, Loss & Leakage Prevention
+- **U-Net Architecture (`UNet`):** 3-level encoder-decoder (`16 -> 32 -> 64 -> 128`) with `Conv2d` + `BatchNorm2d` + `ReLU` double-convolution blocks, `MaxPool2d(2)` downsampling, bilinear upsampling, and skip connections (`in_channels=2` for S1, `9` for S2).
+- **Masked Loss (`MaskedBCEDiceLoss`):** `0.5 * MaskedBCEWithLogits + 0.5 * MaskedSoftDice` with `pos_weight` computed strictly from training valid pixels (`5.00` for S1, `2.93` for S2). Pixels with `mask == 99` (NoData), non-finite values, or S1 `(0.0, 0.0)` NoData are **strictly ignored** during both loss and validation IoU computation.
+- **Train-Only Normalization:** Per-channel mean and standard deviation are computed exclusively on valid pixels of the training tiles and applied to validation tiles.
+- **Training Settings:** `15` epochs, `batch_size = 8`, `AdamW(lr=1e-3, weight_decay=1e-4)`, `CosineAnnealingLR`, random horizontal/vertical flip augmentations on `train`. Best checkpoint saved per sensor by **validation IoU**.
+
+### Actual Validation Results
+
+| Sensor | Best Epoch | Val IoU | Val F1 | Precision | Recall | Accuracy | Confusion Matrix `[[TN, FP], [FN, TP]]` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **Sentinel-1 (SAR)** | 9 | **0.3158** | 0.4800 | 0.3473 | 0.7765 | 0.8997 | `[[349577, 35615], [5454, 18954]]` |
+| **Sentinel-2 (Optical)** | 3 | **0.5741** | **0.7295** | **0.6249** | **0.8761** | 0.8359 | `[[211455, 45707], [10765, 76137]]` |
+
+### Observations & Limitations
+- **Spatial context helps segmentation:** On Sentinel-2, the U-Net captures spatial water boundaries (`Val IoU = 0.5741`, `Val F1 = 0.7295`, `Recall = 0.8761`), while early stopping at Epoch 3 (via best-IoU checkpointing) prevents overfitting to training events (validation IoU declines from `0.5741` at Epoch 3 to `0.4501` by Epoch 15).
+- **Sentinel-1 speckle & class imbalance:** Sentinel-1 reaches `0.7765` recall (`Val IoU = 0.3158` at Epoch 9) with `pos_weight=5.00`, though SAR speckle and lower flood prevalence (`11.03%` train) produce more false positives (`Precision = 0.3473`).
+- **Sensor comparison caveat:** Sentinel-1 and Sentinel-2 are evaluated on different validation events/tiles (`9` vs `7` events), and models were trained on a `60`-tile S1 / `36`-tile S2 subset on CPU.
+
+### Saved Artifacts & Reproduction
+- **Checkpoints (`models/`):** [`models/unet_sentinel1.pt`](./models/unet_sentinel1.pt) (`1,795.1 KB`) & [`models/unet_sentinel2.pt`](./models/unet_sentinel2.pt) (`1,799.2 KB`)
+- **Training Curves (`plots/`):** [`plots/unet_training_curves.png`](./plots/unet_training_curves.png) (`219.9 KB`)
+- **To reproduce:** Set `FLOOD_DATA_DIR` to the extracted [STURM-Flood](https://zenodo.org/records/12748983) `Dataset/` folder, install `torch rasterio pandas numpy matplotlib`, and run all cells in [`unet_segmentation.ipynb`](./unet_segmentation.ipynb).
