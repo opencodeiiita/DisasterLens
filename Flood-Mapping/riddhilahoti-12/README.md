@@ -394,3 +394,36 @@ Large datasets, downloaded imagery archives, checkpoints, and trained model weig
 ---
 
 *This workspace represents an independent experimental contribution to the DisasterLens FloodMapper initiative. The proposed methodology and model selection will be refined based on dataset suitability, experimental findings, and computational feasibility.*
+
+---
+
+## 13. Issue #125 (Issue #7) — Test-Set Evaluation & Model Comparison
+
+- **Notebook:** [`model_evaluation.ipynb`](./model_evaluation.ipynb) (executed end-to-end with `RANDOM_SEED = 42`)
+- **Metrics Table:** [`test_metrics_summary.csv`](./test_metrics_summary.csv)
+- **Evaluation Protocol:**
+  - Strict event-disjoint `train` / `val` / `test` splits from [`../parvarh26/splits.csv`](../parvarh26/splits.csv) (`0` shared `ems_code` events across splits).
+  - Consistent label mapping across **Random Forest**, **SVM (`LinearSVC`)**, and **U-Net**: active floodwater (`mask == 1`) = `1`, `{0, 2, 3, 4, 5}` = `0`, with `mask == 99` (NoData), non-finite pixels, and Sentinel-1 `(0.0, 0.0)` NoData **strictly ignored**.
+  - Full-tile inference on every valid pixel of `25` Sentinel-1 test tiles (`409,600` px, `9` unseen events, `8.44%` flood) and `21` Sentinel-2 test tiles (`344,064` px, `10` unseen events, `13.88%` flood).
+
+### Test-Set Results Comparison
+
+| Sensor | Model | Accuracy | Precision | Recall | F1 Score | IoU | ROC-AUC | Speed (ms/tile) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Sentinel-1** | Random Forest (`depth=8, None`) | 0.8204 | 0.1691 | 0.2887 | 0.2133 | 0.1194 | **0.6114** | 108.56 |
+| **Sentinel-1** | SVM (`LinearSVC C=0.1, None`) | **0.8292** | **0.1726** | 0.2701 | 0.2106 | 0.1177 | 0.6074 | **3.90** |
+| **Sentinel-1** | U-Net (`base=16, Epoch 9`) | 0.7704 | 0.1674 | **0.4331** | **0.2415** | **0.1373** | 0.6035 | 60.22 |
+| **Sentinel-2** | Random Forest (`depth=8, balanced`) | 0.7481 | 0.2261 | 0.3364 | 0.2704 | 0.1563 | 0.5572 | 140.17 |
+| **Sentinel-2** | SVM (`LinearSVC C=1.0, balanced`) | **0.8031** | **0.3634** | **0.5574** | **0.4400** | **0.2820** | **0.7509** | **18.58** |
+| **Sentinel-2** | U-Net (`base=16, Epoch 3`) | 0.7786 | 0.3241 | 0.5485 | 0.4075 | 0.2559 | 0.7089 | 71.11 |
+
+### Observations & Common Errors
+- **Spatial context vs. limited training data:** On Sentinel-1 (`25` test tiles), **U-Net** achieved the highest `IoU (0.1373)`, `F1 (0.2415)`, and `Recall (0.4331)`, reducing isolated SAR speckle gaps compared to pixel-wise RF/SVM. On Sentinel-2 (`21` test tiles), **SVM** with signed spectral indices (`NDWI`, `MNDWI`, `NDVI`) achieved the strongest `IoU (0.2820)`, `F1 (0.4400)`, and `ROC-AUC (0.7509)`, outperforming the `36`-tile U-Net (`IoU 0.2559`) which overfit slightly to training-event illumination.
+- **Inference efficiency:** `LinearSVC` is **15–27× faster** than RF and **4–15× faster** than CPU U-Net (`3.90 ms/tile` on S1, `18.58 ms/tile` on S2).
+- **Common error modes:** (1) SAR speckle false positives and dark non-water look-alikes on Sentinel-1; (2) thin flood channels missed by pixel-wise models; (3) domain shift on unseen flood events (`8.44%` / `13.88%` test flood prevalence vs higher training ratios).
+
+### Saved Visualizations & Artifacts
+- [`plots/test_metrics_comparison.png`](./plots/test_metrics_comparison.png) — Grouped bar chart of IoU, F1, Precision, Recall, and ROC-AUC.
+- [`plots/test_confusion_matrices.png`](./plots/test_confusion_matrices.png) — `2 × 3` test confusion matrices across both sensors and all three models.
+- [`plots/test_prediction_overlays.png`](./plots/test_prediction_overlays.png) — Qualitative prediction-vs-ground-truth overlays on unseen test events (`EMSR438` & `EMSR279`).
+- [`models/`](./models/) — Evaluated `rf_sentinel*.joblib`, `svm_sentinel*.joblib`, `scaler_sentinel*.joblib`, and `unet_sentinel*.pt`.
