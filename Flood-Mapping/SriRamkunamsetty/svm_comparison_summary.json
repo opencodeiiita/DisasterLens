@@ -1,0 +1,109 @@
+{
+  "random_seed": 42,
+  "sampling": {
+    "train_per_class_cap": 300,
+    "val_tile_cap": 2500,
+    "max_fit_samples": 10000,
+    "sentinel1": {
+      "train_tiles": 145,
+      "train_events": 29,
+      "train_pixels": 83300,
+      "train_water_pct": 49.63,
+      "val_tiles": 36,
+      "val_events": 9,
+      "val_pixels": 90000,
+      "val_water_pct": 19.36
+    },
+    "sentinel2": {
+      "train_tiles": 60,
+      "train_events": 12,
+      "train_pixels": 35302,
+      "train_water_pct": 49.01,
+      "val_tiles": 28,
+      "val_events": 7,
+      "val_pixels": 70000,
+      "val_water_pct": 20.8
+    }
+  },
+  "sentinel1": {
+    "features": [
+      "VV",
+      "VH",
+      "VV_minus_VH",
+      "VH_over_VV",
+      "SAR_mag"
+    ],
+    "best_config": {
+      "kernel": "rbf",
+      "C": 1.0,
+      "gamma": 0.1,
+      "class_weight": null
+    },
+    "metrics": {
+      "sensor": "Sentinel-1",
+      "scaled": true,
+      "kernel": "rbf",
+      "C": 1.0,
+      "gamma": 0.1,
+      "class_weight": null,
+      "fit_samples": 10000,
+      "n_support": 6011,
+      "accuracy": 0.8833222222222222,
+      "precision": 0.680352211743865,
+      "recall": 0.7494260789715336,
+      "f1": 0.7132206352240762,
+      "iou": 0.5542680079799652,
+      "roc_auc": 0.8615989087953195,
+      "pr_auc": 0.6953238954289301,
+      "cls1_recall": 0.742328794960374,
+      "tuned_thr": 0.4792426940288835,
+      "tuned_f1": 0.7328076124753707,
+      "tuned_precision": 0.7830200991908118,
+      "tuned_recall": 0.688647842056933
+    }
+  },
+  "sentinel2": {
+    "features": [
+      "B2",
+      "B3",
+      "B4",
+      "B5",
+      "B6",
+      "B7",
+      "B8",
+      "B11",
+      "B12",
+      "NDWI",
+      "MNDWI",
+      "NDVI"
+    ],
+    "best_config": {
+      "kernel": "linear",
+      "C": 0.1,
+      "gamma": "scale",
+      "class_weight": null
+    },
+    "metrics": {
+      "sensor": "Sentinel-2",
+      "scaled": true,
+      "kernel": "linear",
+      "C": 0.1,
+      "gamma": "scale",
+      "class_weight": null,
+      "fit_samples": 10000,
+      "n_support": 5898,
+      "accuracy": 0.8988285714285714,
+      "precision": 0.7491168432980071,
+      "recall": 0.7720684206910765,
+      "f1": 0.7604194857916103,
+      "iou": 0.6134490475410731,
+      "roc_auc": 0.8651363555948979,
+      "pr_auc": 0.6540972981595269,
+      "cls1_recall": 0.7832491283000071,
+      "tuned_thr": 0.16276381082392738,
+      "tuned_f1": 0.7647550402123635,
+      "tuned_precision": 0.7836084480645858,
+      "tuned_recall": 0.7467884866387305
+    }
+  }
+}
