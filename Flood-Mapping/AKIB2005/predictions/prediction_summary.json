@@ -1,0 +1,139 @@
+[
+  {
+    "sensor": "sentinel1",
+    "event_id": "EMSR275",
+    "country": "Croatia",
+    "input_file": "EMSR275_01LIJEVIDOBROVCAK_10_04_2_1.tif",
+    "output_file": "predictions/s1_EMSR275_01LIJEVIDOBROVCAK_10_04_2_1_pred.tif",
+    "size_px": "128x128",
+    "crs": "EPSG:32633",
+    "gt_flood_%": 17.83,
+    "pred_flood_%": 11.94,
+    "nodata_%": 0.0,
+    "tile_iou": 0.5215,
+    "tile_f1": 0.6855,
+    "precision": 0.8544,
+    "recall": 0.5724,
+    "output_values": [
+      0,
+      1
+    ],
+    "metadata_match": true,
+    "elapsed_sec": 0.822,
+    "file_kb": 1.0
+  },
+  {
+    "sensor": "sentinel1",
+    "event_id": "EMSR333",
+    "country": "Italy",
+    "input_file": "EMSR333_06CIANCIANA_3_2_2_1.tif",
+    "output_file": "predictions/s1_EMSR333_06CIANCIANA_3_2_2_1_pred.tif",
+    "size_px": "128x128",
+    "crs": "EPSG:32633",
+    "gt_flood_%": 22.66,
+    "pred_flood_%": 24.13,
+    "nodata_%": 0.0,
+    "tile_iou": 0.5583,
+    "tile_f1": 0.7166,
+    "precision": 0.6947,
+    "recall": 0.7398,
+    "output_values": [
+      0,
+      1
+    ],
+    "metadata_match": true,
+    "elapsed_sec": 0.033,
+    "file_kb": 1.03
+  },
+  {
+    "sensor": "sentinel1",
+    "event_id": "EMSR438",
+    "country": "Uganda",
+    "input_file": "EMSR438_AOI03_7_2_1_2.tif",
+    "output_file": "predictions/s1_EMSR438_AOI03_7_2_1_2_pred.tif",
+    "size_px": "128x128",
+    "crs": "EPSG:32636",
+    "gt_flood_%": 12.85,
+    "pred_flood_%": 24.63,
+    "nodata_%": 0.0,
+    "tile_iou": 0.1848,
+    "tile_f1": 0.312,
+    "precision": 0.2374,
+    "recall": 0.4551,
+    "output_values": [
+      0,
+      1
+    ],
+    "metadata_match": true,
+    "elapsed_sec": 0.035,
+    "file_kb": 1.12
+  },
+  {
+    "sensor": "sentinel2",
+    "event_id": "EMSR427",
+    "country": "Sweden",
+    "input_file": "EMSR427_AOI08_09_25_1_1.tif",
+    "output_file": "predictions/s2_EMSR427_AOI08_09_25_1_1_pred.tif",
+    "size_px": "128x128",
+    "crs": "EPSG:32633",
+    "gt_flood_%": 14.53,
+    "pred_flood_%": 2.32,
+    "nodata_%": 0.0,
+    "tile_iou": 0.0,
+    "tile_f1": 0.0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "output_values": [
+      0,
+      1
+    ],
+    "metadata_match": true,
+    "elapsed_sec": 0.1,
+    "file_kb": 0.79
+  },
+  {
+    "sensor": "sentinel2",
+    "event_id": "EMSR438",
+    "country": "Uganda",
+    "input_file": "EMSR438_AOI06_2_3_1_1.tif",
+    "output_file": "predictions/s2_EMSR438_AOI06_2_3_1_1_pred.tif",
+    "size_px": "128x128",
+    "crs": "EPSG:32736",
+    "gt_flood_%": 30.45,
+    "pred_flood_%": 29.33,
+    "nodata_%": 0.0,
+    "tile_iou": 0.4184,
+    "tile_f1": 0.59,
+    "precision": 0.6012,
+    "recall": 0.5791,
+    "output_values": [
+      0,
+      1
+    ],
+    "metadata_match": true,
+    "elapsed_sec": 0.042,
+    "file_kb": 1.12
+  },
+  {
+    "sensor": "sentinel2",
+    "event_id": "EMSR445",
+    "country": "Moldova, Republic of, Romania, Ukraine",
+    "input_file": "EMSR445_AOI02_02_03_2_1.tif",
+    "output_file": "predictions/s2_EMSR445_AOI02_02_03_2_1_pred.tif",
+    "size_px": "128x128",
+    "crs": "EPSG:32634",
+    "gt_flood_%": 31.81,
+    "pred_flood_%": 0.0,
+    "nodata_%": 0.0,
+    "tile_iou": 0.0,
+    "tile_f1": 0.0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "output_values": [
+      0
+    ],
+    "metadata_match": true,
+    "elapsed_sec": 0.04,
+    "file_kb": 0.68
+  }
+]

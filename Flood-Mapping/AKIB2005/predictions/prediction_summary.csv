@@ -1,0 +1,7 @@
+sensor,event_id,country,input_file,output_file,size_px,crs,gt_flood_%,pred_flood_%,nodata_%,tile_iou,tile_f1,precision,recall,output_values,metadata_match,elapsed_sec,file_kb
+sentinel1,EMSR275,Croatia,EMSR275_01LIJEVIDOBROVCAK_10_04_2_1.tif,predictions/s1_EMSR275_01LIJEVIDOBROVCAK_10_04_2_1_pred.tif,128x128,EPSG:32633,17.83,11.94,0.0,0.5215,0.6855,0.8544,0.5724,"[0, 1]",True,0.822,1.0
+sentinel1,EMSR333,Italy,EMSR333_06CIANCIANA_3_2_2_1.tif,predictions/s1_EMSR333_06CIANCIANA_3_2_2_1_pred.tif,128x128,EPSG:32633,22.66,24.13,0.0,0.5583,0.7166,0.6947,0.7398,"[0, 1]",True,0.033,1.03
+sentinel1,EMSR438,Uganda,EMSR438_AOI03_7_2_1_2.tif,predictions/s1_EMSR438_AOI03_7_2_1_2_pred.tif,128x128,EPSG:32636,12.85,24.63,0.0,0.1848,0.312,0.2374,0.4551,"[0, 1]",True,0.035,1.12
+sentinel2,EMSR427,Sweden,EMSR427_AOI08_09_25_1_1.tif,predictions/s2_EMSR427_AOI08_09_25_1_1_pred.tif,128x128,EPSG:32633,14.53,2.32,0.0,0.0,0.0,0.0,0.0,"[0, 1]",True,0.1,0.79
+sentinel2,EMSR438,Uganda,EMSR438_AOI06_2_3_1_1.tif,predictions/s2_EMSR438_AOI06_2_3_1_1_pred.tif,128x128,EPSG:32736,30.45,29.33,0.0,0.4184,0.59,0.6012,0.5791,"[0, 1]",True,0.042,1.12
+sentinel2,EMSR445,"Moldova, Republic of, Romania, Ukraine",EMSR445_AOI02_02_03_2_1.tif,predictions/s2_EMSR445_AOI02_02_03_2_1_pred.tif,128x128,EPSG:32634,31.81,0.0,0.0,0.0,0.0,0.0,0.0,[0],True,0.04,0.68
