@@ -2,7 +2,9 @@
 
 Individual contributor workspace for **DisasterLens — FloodMapper** using the [STURM-Flood](https://zenodo.org/records/12748983) dataset (`128 × 128` GeoTIFF tiles at `10 m` resolution).
 
-**Completed Task:** Issue `#124` (Issue 6: *Build and Train the U-Net*)
+**Completed Tasks:**
+- Issue `#124` (Issue 6: *Build and Train the U-Net*) — merged in PR `#142`
+- Issue `#144` (Issue 8: *Build the Flood Prediction Pipeline*)
 
 ---
 
@@ -89,21 +91,94 @@ The `test` split was **never loaded or inspected** during standardization, train
 
 ---
 
+## Issue #144 — Reusable Flood Prediction Pipeline (`predict.py` & `flood_prediction_pipeline.ipynb`)
+
+A reusable inference pipeline that loads the **already-trained** Issue `#124` checkpoints (zero retraining), validates sensor band counts, applies exact train-time normalization read directly from the checkpoint, masks invalid/NoData pixels as `99`, supports arbitrary raster dimensions via reflect/edge padding and tent-weighted sliding-window inference, and writes LZW-compressed georeferenced binary GeoTIFF masks (`1 = Flood`, `0 = Non-flood`, `99 = NoData`).
+
+### Usage
+
+**Python API:**
+```python
+from predict import predict
+
+info = predict(
+    image_path="path/to/new_sentinel2.tif",
+    sensor="sentinel2",  # accepts "sentinel1"/"s1" (2 bands) or "sentinel2"/"s2" (9 bands)
+    output_path="predictions/mask.tif",
+    # optional: prob_output_path="predictions/prob.tif", threshold=0.5, tile_size=256, overlap=32
+)
+```
+
+**CLI:**
+```bash
+python Flood-Mapping/AKIB2005/predict.py \
+  --input path/to/new_sentinel2.tif \
+  --sensor sentinel2 \
+  --output predictions/mask.tif
+```
+
+### Preprocessing Consistency & Design Choices
+- **Zero drift from training:** `in_channels`, `base_channels`, `mean`, `std`, `clip_z` (`10.0`), and `threshold` (`0.5`) are loaded directly from `models/unet_sentinel{1,2}_best.pt`.
+- **Band-count validation:** Raises a descriptive `ValueError` if a Sentinel-1 GeoTIFF (`2` bands) is passed with `sensor="sentinel2"` or vice versa.
+- **Strict NoData masking:** Non-finite values (`NaN`/`±Inf`), raster-declared `nodata`, and all-zero sensor pixels are excluded prior to standardization and written as **`99`** (`nodata=99`) in the output GeoTIFF.
+- **Arbitrary spatial sizes:** Rasters `<= tile_size` are reflect/edge-padded to a multiple of `16` and cropped back to exact `(H, W)`. Larger rasters use overlapping sliding-window inference with 2D Bartlett/tent blending to eliminate tile seams.
+- **Preserved georeferencing:** Every output GeoTIFF copies the exact input `crs`, affine `transform`, `height`, and `width` (`count=1`, `dtype=uint8`, `nodata=99`, `compress=lzw`).
+
+### Verification Suite (All Passed in Executed Notebook)
+- **Held-out metadata checks (`6/6` GeoTIFFs):** Exact `crs`, `transform`, `height`, `width`, `count=1`, `dtype=uint8`, `nodata=99`, values subset of `{0, 1, 99}`.
+- **Band mismatch rejection:** S1 (`2` bands) as `sentinel2` and S2 (`9` bands) as `sentinel1` both raise `ValueError`.
+- **NoData injection:** Injected `NaN`, `+Inf`, and all-zero blocks on an S2 tile all output exact **`99`** (`950` NoData pixels detected).
+- **Non-multiple-of-16 dimensions:** Cropped `100 × 115` GeoTIFF outputs exact `(100, 115)` with preserved CRS and transform.
+- **Sliding-window mosaic:** `320 × 320` synthetic georeferenced raster (`tile_size=128`, `overlap=32`) runs seamlessly (`used_sliding_window=True`) with exact `(320, 320)` shape and CRS/transform preserved.
+- **CLI smoke test:** `python predict.py --input ... --sensor sentinel2 --output ...` exits cleanly (`0.864s` including startup).
+
+### Held-Out `test`-Set Sample Predictions (Unseen Events)
+
+| Sensor | Event | Country | CRS | GT Flood % | Pred Flood % | Tile IoU | Tile F1 | Output Mask | Size | Metadata Match |
+| --- | :---: | --- | :---: | ---: | ---: | ---: | ---: | --- | ---: | :---: |
+| Sentinel-1 | `EMSR275` | Croatia | `EPSG:32633` | 17.83% | 11.94% | **0.5215** | 0.6855 | [`s1_EMSR275_..._pred.tif`](./predictions/s1_EMSR275_01LIJEVIDOBROVCAK_10_04_2_1_pred.tif) | 1.00 KB | `True` |
+| Sentinel-1 | `EMSR333` | Italy | `EPSG:32633` | 22.66% | 24.13% | **0.5583** | 0.7166 | [`s1_EMSR333_..._pred.tif`](./predictions/s1_EMSR333_06CIANCIANA_3_2_2_1_pred.tif) | 1.03 KB | `True` |
+| Sentinel-1 | `EMSR438` | Uganda | `EPSG:32636` | 12.85% | 24.63% | 0.1848 | 0.3120 | [`s1_EMSR438_..._pred.tif`](./predictions/s1_EMSR438_AOI03_7_2_1_2_pred.tif) | 1.12 KB | `True` |
+| Sentinel-2 | `EMSR427` | Sweden | `EPSG:32633` | 14.53% | 2.32% | 0.0000 | 0.0000 | [`s2_EMSR427_..._pred.tif`](./predictions/s2_EMSR427_AOI08_09_25_1_1_pred.tif) | 0.79 KB | `True` |
+| Sentinel-2 | `EMSR438` | Uganda | `EPSG:32736` | 30.45% | 29.33% | **0.4184** | 0.5900 | [`s2_EMSR438_..._pred.tif`](./predictions/s2_EMSR438_AOI06_2_3_1_1_pred.tif) | 1.12 KB | `True` |
+| Sentinel-2 | `EMSR445` | Moldova/Romania/Ukraine | `EPSG:32634` | 31.81% | 0.00% | 0.0000 | 0.0000 | [`s2_EMSR445_..._pred.tif`](./predictions/s2_EMSR445_AOI02_02_03_2_1_pred.tif) | 0.68 KB | `True` |
+
+### Observations on Unseen Test Tiles
+- **Sentinel-1 generalization on clear river/flood scenes:** `EMSR275` (`IoU = 0.5215`, `P = 0.8544`) and `EMSR333` (`IoU = 0.5583`, `F1 = 0.7166`) recover the flooded channels accurately. On `EMSR438`, a visible diagonal backscatter boundary/unlabeled dark water region contributes to false positives (`FP`).
+- **Temporal lag & permanent-water ambiguity on Sentinel-2:** Selecting tiles deterministically without cherry-picking surfaces two classic STURM-Flood failure modes: in `EMSR427` and `EMSR445`, the ground-truth flood polygons cover ground that appears dry/vegetated in the optical RGB acquisition (consistent with satellite-vs-floodmap time lag), yielding `0.00` tile IoU; in `EMSR438` (`IoU = 0.4184`), the model tracks dark open water near the shoreline and partially confuses adjacent permanent water with active flood.
+
+### Pipeline Visualizations
+- **Sentinel-1 Test Predictions:** [`plots/prediction_pipeline_sentinel1.png`](./plots/prediction_pipeline_sentinel1.png)
+- **Sentinel-2 Test Predictions:** [`plots/prediction_pipeline_sentinel2.png`](./plots/prediction_pipeline_sentinel2.png)
+- **Edge-Case & Sliding-Window Verification:** [`plots/prediction_pipeline_verification.png`](./plots/prediction_pipeline_verification.png)
+
+---
+
 ## Workspace Structure
 
 ```text
 Flood-Mapping/AKIB2005/
+├── predict.py                          # Reusable Python API + CLI inference pipeline (#144)
+├── flood_prediction_pipeline.ipynb     # Executed prediction & verification notebook (#144)
 ├── create_splits.py                    # Deterministic 70:15:15 event-disjoint splitter
 ├── splits.csv                          # 24,277 matched tiles across 60 EMS events
-├── unet_flood_segmentation.ipynb       # Executed end-to-end U-Net notebook (Issue #124)
+├── unet_flood_segmentation.ipynb       # Executed end-to-end U-Net training notebook (#124)
 ├── flood_mapping.ipynb                 # Initial workspace setup notebook
 ├── models/
 │   ├── unet_sentinel1_best.pt          # Best S1 checkpoint + train stats (15.60 MB)
 │   └── unet_sentinel2_best.pt          # Best S2 checkpoint + train stats (15.60 MB)
+├── predictions/
+│   ├── s1_*.tif                        # 3 georeferenced S1 test flood masks (uint8, nodata=99)
+│   ├── s2_*.tif                        # 3 georeferenced S2 test flood masks (uint8, nodata=99)
+│   ├── prediction_summary.csv          # Per-tile metadata & agreement metrics
+│   └── prediction_summary.json         # Full structured prediction summary
 ├── plots/
+│   ├── prediction_pipeline_sentinel1.png
+│   ├── prediction_pipeline_sentinel2.png
+│   ├── prediction_pipeline_verification.png
 │   ├── unet_training_curves.png        # Loss, Val IoU, Precision/Recall/F1 curves
-│   ├── unet_sentinel1_predictions.png  # S1 qualitative flood maps & error overlays
-│   └── unet_sentinel2_predictions.png  # S2 qualitative flood maps & error overlays
+│   ├── unet_sentinel1_predictions.png  # S1 validation flood maps & error overlays
+│   └── unet_sentinel2_predictions.png  # S2 validation flood maps & error overlays
 ├── unet_training_history.csv           # Per-epoch metrics for both sensors
 ├── unet_validation_comparison.csv      # Concise validation summary table
 ├── unet_validation_summary.json        # Full hyperparameters, stats & confusion counts
