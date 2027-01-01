@@ -1,0 +1,38 @@
+[
+  {
+    "sensor": "Sentinel1",
+    "tile": "Sentinel1_EMSR265_01DRAVEIL_1_2_2_2.tif",
+    "valid": 16384,
+    "true_flood": 0,
+    "predicted_flood": 0,
+    "iou": null,
+    "f1": null
+  },
+  {
+    "sensor": "Sentinel1",
+    "tile": "Sentinel1_EMSR268_02LIELUPE_02_02_1_1.tif",
+    "valid": 16384,
+    "true_flood": 445,
+    "predicted_flood": 4551,
+    "iou": 0.032231,
+    "f1": 0.06245
+  },
+  {
+    "sensor": "Sentinel2",
+    "tile": "Sentinel2_EMSR416_AOI02_02_11_1_2.tif",
+    "valid": 16384,
+    "true_flood": 323,
+    "predicted_flood": 0,
+    "iou": 0.0,
+    "f1": 0.0
+  },
+  {
+    "sensor": "Sentinel2",
+    "tile": "Sentinel2_EMSR419_AOI02_1_2_2_1.tif",
+    "valid": 16384,
+    "true_flood": 169,
+    "predicted_flood": 6319,
+    "iou": 0.026745,
+    "f1": 0.052096
+  }
+]

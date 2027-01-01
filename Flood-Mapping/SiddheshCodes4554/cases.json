@@ -1,0 +1,46 @@
+[
+  {
+    "image_id": "Sentinel1_EMSR265_01DRAVEIL_1_2_2_2.tif",
+    "sensor": "Sentinel1",
+    "event_id": "EMSR265",
+    "aoi_code": "01DRAVEIL",
+    "country": "France",
+    "event_type": "Riverine flood",
+    "image_path": "Sentinel1/S1/EMSR265_01DRAVEIL_1_2_2_2.tif",
+    "mask_path": "Sentinel1/Floodmaps/EMSR265_01DRAVEIL_1_2_2_2.tif",
+    "split": "test"
+  },
+  {
+    "image_id": "Sentinel1_EMSR268_02LIELUPE_02_02_1_1.tif",
+    "sensor": "Sentinel1",
+    "event_id": "EMSR268",
+    "aoi_code": "02LIELUPE",
+    "country": "Latvia",
+    "event_type": "Ice jam flood",
+    "image_path": "Sentinel1/S1/EMSR268_02LIELUPE_02_02_1_1.tif",
+    "mask_path": "Sentinel1/Floodmaps/EMSR268_02LIELUPE_02_02_1_1.tif",
+    "split": "test"
+  },
+  {
+    "image_id": "Sentinel2_EMSR416_AOI02_02_11_1_2.tif",
+    "sensor": "Sentinel2",
+    "event_id": "EMSR416",
+    "aoi_code": "AOI02",
+    "country": "France",
+    "event_type": "Flash flood",
+    "image_path": "Sentinel2/S2/EMSR416_AOI02_02_11_1_2.tif",
+    "mask_path": "Sentinel2/Floodmaps/EMSR416_AOI02_02_11_1_2.tif",
+    "split": "test"
+  },
+  {
+    "image_id": "Sentinel2_EMSR419_AOI02_1_2_2_1.tif",
+    "sensor": "Sentinel2",
+    "event_id": "EMSR419",
+    "aoi_code": "AOI02",
+    "country": "Iran, Islamic Republic of",
+    "event_type": "Riverine flood",
+    "image_path": "Sentinel2/S2/EMSR419_AOI02_1_2_2_1.tif",
+    "mask_path": "Sentinel2/Floodmaps/EMSR419_AOI02_1_2_2_1.tif",
+    "split": "test"
+  }
+]
