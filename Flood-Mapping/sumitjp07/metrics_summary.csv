@@ -1,0 +1,7 @@
+sensor,tile_id,country,norm_mode,crs,shape,output_values,gt_flood_pct,pred_flood_pct,iou,f1,precision,recall,accuracy,tp,fp,fn,tn
+Sentinel2,EMSR424_AOI02_17_08_2_2.tif,Madagascar,train_stats,EPSG:32739,"(128, 128)","[0, 1]",51.21,50.68,0.958,0.9786,0.9836,0.9735,0.9781,8168,136,222,7858
+Sentinel1,EMSR424_AOI02_17_08_2_2.tif,Madagascar,pre_normalized,EPSG:32739,"(128, 128)","[0, 1, 255]",51.61,29.84,0.5782,0.7327,1.0,0.5782,0.7823,4851,0,3539,7866
+Sentinel2,EMSR465_AOI01_08_06_2_2.tif,Greece,train_stats,EPSG:32634,"(128, 128)","[0, 1]",61.9,97.59,0.6342,0.7762,0.6342,1.0,0.6431,10141,5848,0,395
+Sentinel1,EMSR465_AOI01_08_06_2_2.tif,Greece,pre_normalized,EPSG:32634,"(128, 128)","[0, 1]",61.9,0.72,0.0116,0.023,1.0,0.0116,0.3882,118,0,10023,6243
+Sentinel2,EMSR554_AOI03_05_08_2_2.tif,Australia,train_stats,EPSG:32755,"(128, 128)","[0, 1]",64.5,59.28,0.8751,0.9334,0.9745,0.8956,0.9175,9464,248,1103,5569
+Sentinel1,EMSR554_AOI03_05_08_2_2.tif,Australia,pre_normalized,EPSG:32755,"(128, 128)","[0, 1, 255]",64.32,7.75,0.0402,0.0773,0.3595,0.0433,0.335,453,807,10003,4993
