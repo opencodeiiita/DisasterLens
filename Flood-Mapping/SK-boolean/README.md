@@ -20,12 +20,12 @@ To run the notebook: set `STURM_DIR` to the dataset folder (containing `Sentinel
 
 ## Approach
 
-- **Checkpoints:** trained U-Nets from `Flood-Mapping/s4meer-dev`, used without retraining.
-- **Preprocessing:** training mean and std from the checkpoint, clipping to ±10, invalid pixels set to 0 after normalising.
-- **NoData:** non-finite values, pixels that are zero in every band, and a non-zero declared NoData value in any band.
-- **Large images:** 128×128 windows with 32 px overlap, blended with Hann weights.
-- **Output:** `1` flood, `0` non-flood, `255` NoData, with the input's CRS, transform and size.
-- **Checks:** parity with the original training functions, wrong sensor, injected NoData and unusual image sizes.
+- **Checkpoints:** Used already-trained U-Net models from `Flood-Mapping/s4meer-dev` without retraining them.
+- **Preprocessing:** Used the mean and standard deviation stored in the checkpoint, clipped values to ±10, and set invalid pixels to 0 after normalisation.
+- **NoData:** Treated non-finite values, pixels that are zero across all bands, and declared non-zero NoData values in any band as NoData.
+- **Large images:** Split large images into 128×128 windows with 32 px overlap and blended predictions using Hann weights.
+- **Output:** Generated a mask where `1` means flood, `0` means non-flood, and `255` means NoData. Preserved the input image's CRS, transform, and dimensions.
+- **Checks:** Tested against the original training functions and checked wrong sensors, injected NoData values, and unusual image sizes.
 
 ## Results
 
@@ -44,15 +44,15 @@ Evaluated on test tiles not used in training (S1: 300 tiles, S2: 113 tiles).
 | S2 | Selected | 0.6 | 0.171 | 0.180 | 0.767 |
 | S2 | Alternative U-Net | 0.5 | 0.184 | 0.192 | 0.808 |
 
-- The alternative U-Net scored higher on both sensors, but all scores are low. The selected model was fixed before testing.
-- The threshold of 0.6, chosen on validation tiles, slightly helped S2 and slightly hurt S1.
-- These test tiles contain little flood (S1 4.7%, S2 7.4%), which lowers precision and IoU.
+- **Model comparison:** The alternative U-Net performed better on both sensors, but the overall scores were still low. The selected model was fixed before testing.
+- **Threshold:** Used a threshold of 0.6, selected on validation tiles. It slightly improved S2 results but slightly reduced S1 results.
+- **Flood coverage:** The test tiles contain very little flood (S1: 4.7%, S2: 7.4%), which affects precision and IoU scores.
 
-From the sample predictions (results/predictions.png):
+**From the sample predictions (`results/predictions.png`):**
 
-- S1: one tile matches the reference reasonably well, one is almost entirely predicted as flood, and one misses the flood completely.
-- S2: all three tiles are heavily over-predicted, covering much land that the reference marks as non-flood.
-- These masks should not be used for real flood response.
+- **S1:** One tile matches the reference reasonably well, one is almost completely predicted as flood, and one misses the flood entirely.
+- **S2:** All three tiles over-predict flooding, marking large areas of non-flood land as flooded.
+- **Limitation:** These predictions are not reliable enough for real-world flood response.
 
 ## Limitations
 
