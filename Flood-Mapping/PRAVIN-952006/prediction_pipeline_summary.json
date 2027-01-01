@@ -1,0 +1,78 @@
+[
+  {
+    "sensor": "Sentinel1",
+    "input_file": "Sentinel1_EMSR265_25ELBEUF_05_08_2_2.tif",
+    "output_file": "pred_sentinel1_EMSR265_25ELBEUF_05_08_2_2.tif",
+    "output_path": "/tmp/DisasterLens_144/Flood-Mapping/PRAVIN-952006/predictions/pred_sentinel1_EMSR265_25ELBEUF_05_08_2_2.tif",
+    "shape": [
+      128,
+      128
+    ],
+    "crs": "EPSG:32631",
+    "threshold": 0.575,
+    "flood_pixels": 3835,
+    "valid_pixels": 16384,
+    "invalid_pixels": 0,
+    "flood_pct": 23.41,
+    "latency_ms": 238.6,
+    "tile_iou": 0.352,
+    "tile_f1": 0.5207
+  },
+  {
+    "sensor": "Sentinel1",
+    "input_file": "Sentinel1_EMSR268_02LIELUPE_03_03_2_1.tif",
+    "output_file": "pred_sentinel1_EMSR268_02LIELUPE_03_03_2_1.tif",
+    "output_path": "/tmp/DisasterLens_144/Flood-Mapping/PRAVIN-952006/predictions/pred_sentinel1_EMSR268_02LIELUPE_03_03_2_1.tif",
+    "shape": [
+      128,
+      128
+    ],
+    "crs": "EPSG:32634",
+    "threshold": 0.575,
+    "flood_pixels": 1606,
+    "valid_pixels": 16384,
+    "invalid_pixels": 0,
+    "flood_pct": 9.8,
+    "latency_ms": 115.03,
+    "tile_iou": 0.1845,
+    "tile_f1": 0.3115
+  },
+  {
+    "sensor": "Sentinel2",
+    "input_file": "Sentinel2_EMSR416_AOI02_04_11_1_2.tif",
+    "output_file": "pred_sentinel2_EMSR416_AOI02_04_11_1_2.tif",
+    "output_path": "/tmp/DisasterLens_144/Flood-Mapping/PRAVIN-952006/predictions/pred_sentinel2_EMSR416_AOI02_04_11_1_2.tif",
+    "shape": [
+      128,
+      128
+    ],
+    "crs": "EPSG:32630",
+    "threshold": 0.625,
+    "flood_pixels": 4073,
+    "valid_pixels": 16384,
+    "invalid_pixels": 0,
+    "flood_pct": 24.86,
+    "latency_ms": 167.47,
+    "tile_iou": 0.5519,
+    "tile_f1": 0.7112
+  },
+  {
+    "sensor": "Sentinel2",
+    "input_file": "Sentinel2_EMSR416_AOI02_04_11_2_1.tif",
+    "output_file": "pred_sentinel2_EMSR416_AOI02_04_11_2_1.tif",
+    "output_path": "/tmp/DisasterLens_144/Flood-Mapping/PRAVIN-952006/predictions/pred_sentinel2_EMSR416_AOI02_04_11_2_1.tif",
+    "shape": [
+      128,
+      128
+    ],
+    "crs": "EPSG:32630",
+    "threshold": 0.625,
+    "flood_pixels": 4688,
+    "valid_pixels": 16384,
+    "invalid_pixels": 0,
+    "flood_pct": 28.61,
+    "latency_ms": 140.39,
+    "tile_iou": 0.6842,
+    "tile_f1": 0.8125
+  }
+]
