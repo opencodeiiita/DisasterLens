@@ -133,6 +133,37 @@ All 5 automated assertions in `create_splits.py` and `event_based_splitting.ipyn
 - **Sentinel-2 (Optical) — Spectral Invariance vs. Small-Event Domain Shift:** While U-Net wins on `4/7` unseen optical events (`EMSR416`, `EMSR501`, `EMSR422`, `EMSR445`) and keeps the lowest permanent-water FP share (`15.39%`), Random Forest achieves the highest aggregate test IoU (`0.2280`) and ROC-AUC (`0.7815`) because splits on normalized spectral water indices (`NDWI`, `MNDWI`, `NDVI`) generalize reliably across regions even with only `11` optical training events.
 - **Recommended Deployment:** Use **U-Net** as the primary all-weather Sentinel-1 SAR backbone and a **Random Forest + U-Net probability ensemble** for cloud-free Sentinel-2 imagery; adding a pre-event permanent-water mask and scaling Sentinel-2 U-Net training across all `1,872` optical tiles are the top next improvements.
 
+## Flood Prediction Pipeline (Issue #8 / #144)
+
+### 1. Pipeline Design & Usage
+Built a reusable end-to-end inference pipeline in `flood_prediction_pipeline.ipynb` powered by the already-trained `FloodUNet` checkpoints (`models/unet_sentinel1_best.pt` and `models/unet_sentinel2_best.pt`) with **no retraining**:
+
+```python
+result = predict(
+    input_geotiff="path/to/sentinel1_or_sentinel2_tile.tif",
+    sensor="Sentinel1",  # or "Sentinel2"
+    output_geotiff="predictions/pred_flood_mask.tif",
+)
+```
+
+- **Sensor Band Validation:** Verifies exact band counts (`2` for Sentinel-1 `VV/VH`; `9` for Sentinel-2 `B02–B12`) and raises a `ValueError` on mismatch.
+- **Identical Training Preprocessing:** Applies `engineer_features` (5 SAR channels for Sentinel-1; 12 optical + bounded signed `NDWI`/`MNDWI`/`NDVI` channels for Sentinel-2) and `apply_norm` using each checkpoint's saved train-only `[1%, 99%]` percentiles and z-score statistics, plus 4-way flip TTA and checkpoint validation thresholds (`0.575` for Sentinel-1, `0.625` for Sentinel-2).
+- **NoData & Binary GeoTIFF Preservation:** Safely tracks `NoData`, `NaN`, and `Inf` pixels (forcing invalid pixels to `0`), supports arbitrary spatial dimensions via reflect-padding to multiples of `8`, and writes compressed (`LZW`) single-band `uint8` GeoTIFF masks (`1 = Flood`, `0 = Non-flood`) preserving exact input CRS, affine transform, and spatial dimensions.
+
+### 2. Verified Unseen Test-Tile Predictions
+
+| Sensor | Input Tile (Unseen Test Split) | Output GeoTIFF Mask | CRS | Shape | Thr | Predicted Flood % | Ref IoU | Ref F1 | Latency (ms) |
+| :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
+| **Sentinel-1** | `EMSR265_25ELBEUF_05_08_2_2.tif` | `predictions/pred_sentinel1_EMSR265_25ELBEUF_05_08_2_2.tif` | `EPSG:32631` | `128 × 128` | `0.575` | `23.41%` | 0.3520 | 0.5207 | 238.6 |
+| **Sentinel-1** | `EMSR268_02LIELUPE_03_03_2_1.tif` | `predictions/pred_sentinel1_EMSR268_02LIELUPE_03_03_2_1.tif` | `EPSG:32634` | `128 × 128` | `0.575` | `9.80%` | 0.1845 | 0.3115 | 115.0 |
+| **Sentinel-2** | `EMSR416_AOI02_04_11_1_2.tif` | `predictions/pred_sentinel2_EMSR416_AOI02_04_11_1_2.tif` | `EPSG:32630` | `128 × 128` | `0.625` | `24.86%` | 0.5519 | 0.7112 | 167.5 |
+| **Sentinel-2** | `EMSR416_AOI02_04_11_2_1.tif` | `predictions/pred_sentinel2_EMSR416_AOI02_04_11_2_1.tif` | `EPSG:32630` | `128 × 128` | `0.625` | `28.61%` | 0.6842 | 0.8125 | 140.4 |
+
+### 3. Automated Checks & Observations
+- **Spatial & Binary Integrity:** Reloaded all 4 saved GeoTIFF masks with `rasterio` and verified exact CRS, affine transform, `(128, 128)` dimensions, single-band `uint8` dtype, and strictly binary values `{0, 1}`.
+- **Edge-Case Checks:** Confirmed band-count mismatch raises `ValueError` (passing a 9-band Sentinel-2 tile as `Sentinel1`), and confirmed synthetic `NaN`/`Inf` patches (`384` invalid pixels) are cleanly masked to `0` without propagating NaNs.
+- **Qualitative Observation:** Visual overlays (`plots/prediction_pipeline_outputs.png`) show sharp flood boundary delineation on Sentinel-2 (`0.55–0.68` tile IoU) and all-weather SAR detection on Sentinel-1 (`0.18–0.35` tile IoU) with sub-250 ms CPU inference per tile.
+
 ## Workspace Contents
 - `flood_mapping.ipynb` — Executed EDA notebook covering metadata inventory, `rasterio` GeoTIFF inspection, class imbalance plots, and Sentinel-1 / Sentinel-2 visualizations.
 - `create_splits.py` — Deterministic, event-grouped `70:15:15` splitting script with anti-leakage assertions and NoData-excluded pixel statistics.
@@ -149,3 +180,7 @@ All 5 automated assertions in `create_splits.py` and `event_based_splitting.ipyn
 - `plots/` — Training curves (`unet_training_curves.png`), test confusion matrices (`test_confusion_matrices.png`), metric & PR-curve comparison (`model_comparison_metrics.png`), per-event test IoU chart (`per_event_iou_analysis.png`), and qualitative prediction overlays (`prediction_vs_ground_truth_sentinel1.png`, `prediction_vs_ground_truth_sentinel2.png`).
 - `rf_comparison_summary.json`, `svm_comparison_summary.json`, `unet_training_summary.json`, `test_evaluation_comparison.csv`, & `test_evaluation_summary.json` — Machine-readable validation and test evaluation summaries.
 - `README.md` — Summary of dataset exploration, event-based splitting, Random Forest baseline, SVM baseline, U-Net flood segmentation, and final test-set evaluation & model comparison.
+- `flood_prediction_pipeline.ipynb` — Executed reusable `predict()` flood segmentation pipeline notebook for Sentinel-1 and Sentinel-2 with spatial/edge-case verification and visualizations.
+- `predictions/` — Generated binary georeferenced GeoTIFF flood masks for Sentinel-1 and Sentinel-2 unseen test tiles.
+- `prediction_pipeline_summary.json` — Machine-readable summary of pipeline predictions and verification metrics.
+- `plots/prediction_pipeline_outputs.png` — Side-by-side visualization of inputs, flood probabilities, saved GeoTIFF masks, and reference ground truth.
