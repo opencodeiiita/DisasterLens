@@ -26,6 +26,14 @@ Open [predict.ipynb](predict.ipynb) from this directory in a Python 3.12 Jupyter
 
 Both are held-out examples in [the event splits](../AKIB2005/splits.csv). The radar example has more predicted flood pixels. The events and locations differ, so the counts do not compare model quality. No labels were used to select a threshold or score the models.
 
+### Prediction previews
+
+Blue marks predicted flooding and cream marks predicted non-flood areas. Each source pixel is shown as a 4 × 4 block. Use the GeoTIFFs linked above for mapping.
+
+| Sentinel-1 · Radar | Sentinel-2 · Optical |
+| --- | --- |
+| ![Radar mask with 953 predicted flood pixels](predictions/Sentinel1_preview.png) | ![Optical mask with 89 predicted flood pixels](predictions/Sentinel2_preview.png) |
+
 ### Use another image
 
 Run the model and function cells, then call `predict("scene.tif", "Sentinel1", "outputs/scene_mask.tif")` with a new output path. Use Sentinel1 for VV/VH and Sentinel2 for nine optical bands in the original dataset order. Do not rescale the inputs. If using a sparse checkout, include [AKIB2005/models](../AKIB2005/models) or pass its location as `model_dir`.
