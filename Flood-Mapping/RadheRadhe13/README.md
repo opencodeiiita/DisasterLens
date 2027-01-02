@@ -105,3 +105,25 @@ Tuned `n_estimators`, `max_depth`, `min_samples_leaf`, and `class_weight` on `va
 - **Optical vs. SAR:** Sentinel-2 outperformed Sentinel-1 on all metrics (`F1: 0.5358` vs `0.4687`), as multispectral bands separate water more cleanly than SAR backscatter, though S1 remains necessary under cloud cover.
 - **Regularization:** Shallower trees (`max_depth=10`, `min_samples_leaf=10`) generalized better to unseen validation flood events than deeper trees and kept saved `.joblib` models compact.
 - **Limitations:** Even with `3×3` local means, pixel-level Random Forests lack broader spatial context, leading to high Recall (`0.67–0.77`) but lower Precision (`0.36–0.41`) due to false positives. This motivates moving to a spatial segmentation model (U-Net) next.
+## Support Vector Machine (SVM) Baseline (Issue #5)
+
+### Approach & Settings
+So basically we tune 2 SVM’s, one on data from Sentinel 1 and the other on data from Sentinel 2(reasonable previously discussed). 
+We use feature scaling, as SVM algorithm works on distances(optimisation of maximal margin classifier involves minimisation of norm of weights vector(mapped to distance)), therefore it is highly sensitive to unscaled values. 
+
+As we have seen in previous data exploration, our data is riddled with outliers, thus a for feature scaling, we may have to use robust classifier(only on train data and not val or test data, as applying classifiers on that data would leak their mean, std dev etc.)
+
+Out of all SVM’s since our data is highly unlikely to be fitted on a single hyperplane(data visualisation, but we will still use a linearSVC for comparison purposes), we also use Radial Basis Function SVC(RBF SVC) , paired with kernel trick(optimisation which mathematically uses kernel trick(mapping feature maps onto kernels for optimised processing) that reduces Time Complexity drastically by reducing computational work) used by Nystroem(fun fact: uses Gram Schmidt Orthonormalisation process) to approximate RBF kernel to linear SVC( as RBF SVC has too high time complexity).
+We compare this Nystroem + LinearSVC with standard Linear SVC and take the more optimised one as final model. 
+
+The same preprocessing pipeline as Random Forests is used, and the split is accordingly the same as well. 
+Casting scaled arrays to float64 was also necessary, as overflow occurred in initial runs(SVM models are much more stable in float64). 
+### Validation Comparison
+
+| Sensor | Model | `n_components` | `gamma` | `C` | `class_weight` | Accuracy | Precision | Recall | F1 | IoU |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Sentinel-1 (SAR) | Nystroem-RBF SVM | 300 | `1/n_features` | 1.0 | `balanced` | 0.7498 | 0.3471 | 0.6802 | 0.4597 | 0.2984 |
+| Sentinel-2 (Optical) | Nystroem-RBF SVM | 300 | `1/n_features` | 0.5 | `None` | 0.8328 | 0.4297 | 0.7584 | 0.5486 | 0.3780 |
+### Observations
+In both sentinel 1 and sentinel 2 data, gamma value achieved is 1/features (hyper parameter used extensively in RBF formula), and the best tuned models are approximated RBF SVM. 
+Finally, for Sentinel 2, SVM model had better F1 scores, while for Sentinel 1, SVM model had slightly worse scores for the current hyperparameters and design approach. 

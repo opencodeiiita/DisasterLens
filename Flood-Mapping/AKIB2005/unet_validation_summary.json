@@ -1,0 +1,105 @@
+{
+  "Sentinel1": {
+    "sensor": "Sentinel1",
+    "in_channels": 2,
+    "params": 4073737,
+    "train_tiles": 15122,
+    "train_events": 21,
+    "val_tiles": 3240,
+    "val_events": 13,
+    "epochs": 20,
+    "batch_size": 64,
+    "train_flood_pct": 26.7911,
+    "pos_weight": 2.7326,
+    "mean": [
+      0.440424,
+      0.254382
+    ],
+    "std": [
+      0.152715,
+      0.178582
+    ],
+    "best_epoch": 19,
+    "val_metrics": {
+      "iou": 0.1470141645095271,
+      "f1": 0.2563423697080351,
+      "precision": 0.1877620548413891,
+      "recall": 0.40384852654015363,
+      "accuracy": 0.8390082465277777,
+      "tn": 43065105,
+      "fp": 6371789,
+      "fn": 2174323,
+      "tp": 1472943
+    },
+    "reload_iou_diff": 0.0,
+    "checkpoint": "models/unet_sentinel1_best.pt",
+    "checkpoint_mb": 15.6,
+    "elapsed_sec": 843.6
+  },
+  "Sentinel2": {
+    "sensor": "Sentinel2",
+    "in_channels": 9,
+    "params": 4075249,
+    "train_tiles": 1872,
+    "train_events": 13,
+    "val_tiles": 401,
+    "val_events": 8,
+    "epochs": 35,
+    "batch_size": 32,
+    "train_flood_pct": 26.0383,
+    "pos_weight": 2.8405,
+    "mean": [
+      0.500814,
+      0.762891,
+      0.728067,
+      0.99899,
+      1.401308,
+      1.579189,
+      1.552823,
+      1.082626,
+      0.686226
+    ],
+    "std": [
+      0.429762,
+      0.505543,
+      0.57889,
+      0.53267,
+      0.789359,
+      0.931783,
+      0.951732,
+      0.783075,
+      0.579289
+    ],
+    "best_epoch": 2,
+    "val_metrics": {
+      "iou": 0.6266193369529736,
+      "f1": 0.7704560283007252,
+      "precision": 0.7736544216380254,
+      "recall": 0.7672839712776995,
+      "accuracy": 0.891882105178561,
+      "tn": 4667457,
+      "fp": 348763,
+      "fn": 361556,
+      "tp": 1192080
+    },
+    "reload_iou_diff": 0.0,
+    "checkpoint": "models/unet_sentinel2_best.pt",
+    "checkpoint_mb": 15.6,
+    "elapsed_sec": 291.4
+  },
+  "device": "cuda",
+  "config": {
+    "seed": 42,
+    "base_channels": 24,
+    "dropout_enc": 0.1,
+    "dropout_bot": 0.2,
+    "lr": 0.0005,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "clip_z": 10.0,
+    "bce_weight": 0.5,
+    "dice_weight": 0.5,
+    "max_pos_weight": 5.0,
+    "threshold": 0.5
+  }
+}

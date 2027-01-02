@@ -1,0 +1,3 @@
+sensor,best_epoch,epochs_total,accuracy,precision,recall,f1,iou,roc_auc,val_loss,checkpoint,ckpt_size_mb
+Sentinel1,10,20,0.7969,0.5941,0.7352,0.6572,0.4894,0.8593,0.5162,unet_sentinel1_best.pt,27.68
+Sentinel2,12,35,0.91,0.7145,0.7593,0.7362,0.5826,0.9189,0.4702,unet_sentinel2_best.pt,27.69

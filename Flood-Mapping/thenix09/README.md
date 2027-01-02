@@ -341,3 +341,84 @@ Both saved models and scalers were reloaded and verified against the original va
 
 
 
+
+
+## U-Net Baseline
+
+### Objective
+
+Train separate U-Net segmentation models for Sentinel-1
+and Sentinel-2 satellite imagery.
+
+### Architecture
+
+A lightweight U-Net with three encoder and decoder levels,
+skip connections, batch normalization and ReLU activation.
+The final layer generates two segmentation classes.
+
+### Training Configuration
+
+- Framework: PyTorch
+- Device: CPU
+- Sentinel-1 input channels: 2
+- Sentinel-2 input channels: 9
+- Training tiles: 1000 per sensor
+- Validation tiles: 300 per sensor
+- Epochs: 5
+- Batch size: 8
+- Optimizer: Adam
+- Learning rate: 0.001
+- Random seed: 42
+- Loss: Weighted CrossEntropyLoss
+- Ignore index: 99
+- Model selection: Best validation flood IoU
+
+### Data Processing
+
+The existing event-based splits were reused. Flood class 1
+was mapped to the positive class, while classes 0 and 2-5
+were mapped to the negative class.
+
+NoData and non-finite pixels were excluded from loss and
+evaluation. Normalization statistics were calculated using
+only training images.
+
+The test set was not used during training or model selection.
+
+### Validation Results
+
+| Sensor | Best Epoch | Validation Flood IoU |
+|---|---:|---:|
+| Sentinel-1 | 2 | 0.275382 |
+| Sentinel-2 | 5 | 0.357566 |
+
+### Observations
+
+Sentinel-2 achieved higher validation IoU than Sentinel-1.
+Sentinel-1 validation IoU peaked at epoch 2 and fluctuated
+afterwards despite decreasing training loss, suggesting
+possible overfitting.
+
+Both models were trained on reproducible subsets to manage
+CPU training time. Results represent sampled validation
+performance, not final test performance.
+
+### Saved Artifacts
+
+- models/sentinel1_unet.pt
+- models/sentinel2_unet.pt
+- sentinel1_unet_history.csv
+- sentinel2_unet_history.csv
+- unet_validation_comparison.csv
+- unet_training_curves.png
+
+Both best checkpoints were reloaded and their validation
+IoU values were verified.
+
+### Reproduction
+
+Install PyTorch, NumPy, Pandas, Rasterio, Matplotlib and
+Jupyter. Place the STURM-Flood archive.zip on the Desktop
+or update its path in unet_baseline.ipynb.
+
+Open the notebook and run all cells in order.

@@ -93,6 +93,46 @@ All 5 automated assertions in `create_splits.py` and `event_based_splitting.ipyn
 - **SAR Ambiguity Between Active Floods and Permanent Water:** Sentinel-1's linear SVM drops to `0.0717 F1` / `0.5741 ROC-AUC` under the Class-1-only target because single-pixel SAR backscatter looks nearly identical over flooded land and permanent rivers/open water (`Classes 2–3`) without spatial/temporal context — motivating spatial CNN/U-Net models next.
 - **Reproducibility:** Both SVM models and their train-fitted `StandardScaler` objects are saved separately under `models/` and verified by reloading from disk and confirming identical validation scores.
 
+## U-Net Flood Segmentation (Issue #6 / #124)
+
+### 1. Architecture, Loss & Training Settings
+- **Architecture (`FloodUNet`):** 4-stage Residual U-Net (`24 → 48 → 96 → 192` channels, `BatchNorm2d`, `LeakyReLU(0.1)`, dilated `dilation=2` bottleneck with `Dropout2d(0.15)` for wide spatial context across `128 × 128` tiles, and bilinear upsampling + `1 × 1` convolutions) — `1,062,097` params for Sentinel-1 (`5` channels) and `1,063,777` params for Sentinel-2 (`12` channels).
+- **NoData-Aware Loss (`MaskedBCEDiceLoss`):** Masks out `mask == 99` (NoData) before computing `0.5 × WeightedBCEWithLogits + 0.5 × SoftDiceLoss` on active flood (`Class 1`), verified via unit test to assign exact `0.0` gradient to `class 99` pixels.
+- **Anti-Leakage & Optimization:** Trained strictly on event-disjoint `train` (`308` S1 / `243` S2 tiles) and selected checkpoints + thresholds strictly on `val` (`110` S1 / `114` S2 tiles; `test` split untouched). Per-channel robust `[1%, 99%]` clipping + z-score normalization fitted on `train` only; `AdamW(lr=1.5e-3, weight_decay=2e-4)`, `CosineAnnealingLR` over `35` epochs with dihedral/flip/noise augmentations.
+
+### 2. Validation Results & Saved Checkpoints
+
+| Sensor | Train / Val Tiles | Best Epoch | Val IoU (@0.5) | Best Val Thr | Val IoU (TTA) | Val F1 (TTA) | Precision | Recall | Checkpoint |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **Sentinel-1 (SAR)** | `308 / 110` | `27` | 0.1575 | `0.575` | **0.1609** | **0.2772** | 0.1776 | **0.6316** | `models/unet_sentinel1_best.pt` (`4.10 MB`) |
+| **Sentinel-2 (Optical)** | `243 / 114` | `19` | 0.2459 | `0.625` | **0.2671** | **0.4216** | **0.3742** | 0.4826 | `models/unet_sentinel2_best.pt` (`4.11 MB`) |
+
+### 3. Observations
+- **Spatial Context Drives a Major Jump Over Pixel-Wise Baselines:** On the low-prevalence unseen validation events (`4.06%` S1 / `5.21%` S2 Class 1 flood), `FloodUNet` reaches **0.1609 Val IoU (`0.2772` F1)** on Sentinel-1 and **0.2671 Val IoU (`0.4216` F1)** on Sentinel-2 — more than doubling pixel-wise SVM validation IoU (`0.0372` S1 / `0.1200` S2) by suppressing isolated speckle and permanent-water false positives through neighborhood context.
+- **Optical vs. SAR Precision–Recall Trade-Off:** Sentinel-2 achieves stronger precision (`0.3742`) and overall IoU (`0.2671`) thanks to multi-spectral water/vegetation cues (`NDWI`, `MNDWI`, `NDVI`), while Sentinel-1 achieves higher recall (`0.6316`) across all-weather SAR tiles with more false positives on smooth dark terrain.
+
+## Final Model Evaluation & Comparison (Issue #7 / #125)
+
+### 1. Untouched Test-Set Evaluation Protocol
+- **Zero Data Leakage:** Evaluated all three models (**Random Forest**, **SVM (RBF)**, and **FloodUNet**) strictly on the untouched, event-disjoint `test` split (`243` Sentinel-1 tiles across `14` unseen EMS events; `401` Sentinel-2 tiles across `7` unseen EMS events), using frozen probability thresholds tuned strictly on `val`.
+- **Consistent Active-Flood Target:** All three models were evaluated identically on **`Class 1` (active flooded area)** as positive with **`Class 99` (NoData)** strictly excluded from every metric, confusion matrix, ROC/PR curve, and error overlay.
+
+### 2. Test-Set Benchmark Comparison
+
+| Sensor | Model | Thr | Val IoU | Test IoU | Test F1 | Precision | Recall | ROC-AUC | PR-AUC | Cohen's Kappa | Perm-Water FP % | Latency (ms/tile) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Sentinel-1 (SAR)** | Random Forest | `0.675` | 0.1322 | 0.1704 | 0.2912 | 0.2272 | 0.4054 | 0.6654 | 0.1745 | 0.2075 | 40.47% | 43.83 |
+| **Sentinel-1 (SAR)** | SVM (RBF) | `0.725` | 0.1347 | 0.1757 | 0.2989 | 0.2227 | **0.4540** | 0.6741 | 0.1863 | 0.2117 | 42.41% | 1,481.14 |
+| **Sentinel-1 (SAR)** | **U-Net** | `0.575` | **0.1609** | **0.2198** | **0.3604** | **0.3449** | 0.3775 | **0.7425** | **0.2923** | **0.3002** | **21.77%** | **17.03** |
+| **Sentinel-2 (Optical)** | **Random Forest** | `0.725` | 0.2356 | **0.2280** | **0.3714** | **0.3368** | 0.4139 | **0.7815** | **0.2936** | **0.2762** | 17.18% | 36.59 |
+| **Sentinel-2 (Optical)** | SVM (RBF) | `0.825` | 0.2368 | 0.2272 | 0.3703 | 0.3065 | **0.4675** | 0.7326 | 0.2495 | 0.2643 | 20.83% | 686.82 |
+| **Sentinel-2 (Optical)** | U-Net | `0.625` | **0.2671** | 0.2043 | 0.3393 | 0.2734 | 0.4470 | 0.7493 | 0.2792 | 0.2245 | **15.39%** | **19.31** |
+
+### 3. Key Findings & Recommendations
+- **Sentinel-1 (SAR) — U-Net Wins Decisively:** Spatial context lets U-Net denoise SAR speckle and cut permanent-water false positives nearly in half (`21.77%` vs `40.47%` RF / `42.41%` SVM), achieving the best Test IoU (`0.2198`), F1 (`0.3604`), PR-AUC (`0.2923`), Kappa (`0.3002`), and fastest inference (`17.03 ms/tile`, `87×` faster than RBF-SVM).
+- **Sentinel-2 (Optical) — Spectral Invariance vs. Small-Event Domain Shift:** While U-Net wins on `4/7` unseen optical events (`EMSR416`, `EMSR501`, `EMSR422`, `EMSR445`) and keeps the lowest permanent-water FP share (`15.39%`), Random Forest achieves the highest aggregate test IoU (`0.2280`) and ROC-AUC (`0.7815`) because splits on normalized spectral water indices (`NDWI`, `MNDWI`, `NDVI`) generalize reliably across regions even with only `11` optical training events.
+- **Recommended Deployment:** Use **U-Net** as the primary all-weather Sentinel-1 SAR backbone and a **Random Forest + U-Net probability ensemble** for cloud-free Sentinel-2 imagery; adding a pre-event permanent-water mask and scaling Sentinel-2 U-Net training across all `1,872` optical tiles are the top next improvements.
+
 ## Workspace Contents
 - `flood_mapping.ipynb` — Executed EDA notebook covering metadata inventory, `rasterio` GeoTIFF inspection, class imbalance plots, and Sentinel-1 / Sentinel-2 visualizations.
 - `create_splits.py` — Deterministic, event-grouped `70:15:15` splitting script with anti-leakage assertions and NoData-excluded pixel statistics.
@@ -100,8 +140,12 @@ All 5 automated assertions in `create_splits.py` and `event_based_splitting.ipyn
 - `event_based_splitting.ipynb` — Executed verification notebook with split summary tables, sensor/water distribution charts, and anti-leakage checks.
 - `random_forest_baseline.ipynb` — Executed Random Forest baseline notebook for Sentinel-1 and Sentinel-2 with validation tuning, metrics, confusion matrices, ROC/PR curves, feature importances, and qualitative prediction maps.
 - `svm_baseline.ipynb` — Executed SVM baseline notebook for Sentinel-1 and Sentinel-2 with train-only `StandardScaler`, validation tuning, SVM vs. RF comparison, confusion matrices, ROC/PR curves, and qualitative prediction maps.
+- `unet_flood_segmentation.ipynb` — Executed PyTorch `FloodUNet` notebook for Sentinel-1 and Sentinel-2 with `MaskedBCEDiceLoss` (`ignore_index=99`) verification, checkpoint reload checks, and training curves.
+- `model_evaluation_comparison.ipynb` — Executed final test-set evaluation & comparison notebook across Random Forest, SVM (RBF), and U-Net with confusion matrices, ROC/PR curves, qualitative error overlays, and per-event generalization analysis.
 - `models/rf_sentinel1.joblib` & `models/rf_sentinel2.joblib` — Compressed saved tuned Random Forest models.
 - `models/svm_sentinel1.joblib` & `models/svm_sentinel2.joblib` — Compressed saved tuned SVM models.
 - `models/scaler_sentinel1.joblib` & `models/scaler_sentinel2.joblib` — Compressed saved train-fitted `StandardScaler` artifacts.
-- `rf_comparison_summary.json` & `svm_comparison_summary.json` — Machine-readable validation metrics summaries.
-- `README.md` — Summary of dataset exploration, event-based splitting, Random Forest baseline, and SVM baseline methodology and results.
+- `models/unet_sentinel1_best.pt` & `models/unet_sentinel2_best.pt` — Best validation-IoU PyTorch U-Net checkpoints for Sentinel-1 and Sentinel-2 (`~4.1 MB` each).
+- `plots/` — Training curves (`unet_training_curves.png`), test confusion matrices (`test_confusion_matrices.png`), metric & PR-curve comparison (`model_comparison_metrics.png`), per-event test IoU chart (`per_event_iou_analysis.png`), and qualitative prediction overlays (`prediction_vs_ground_truth_sentinel1.png`, `prediction_vs_ground_truth_sentinel2.png`).
+- `rf_comparison_summary.json`, `svm_comparison_summary.json`, `unet_training_summary.json`, `test_evaluation_comparison.csv`, & `test_evaluation_summary.json` — Machine-readable validation and test evaluation summaries.
+- `README.md` — Summary of dataset exploration, event-based splitting, Random Forest baseline, SVM baseline, U-Net flood segmentation, and final test-set evaluation & model comparison.

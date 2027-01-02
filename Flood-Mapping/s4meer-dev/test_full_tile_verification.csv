@@ -1,0 +1,5 @@
+sensor,model,full_valid_pixels,full_accuracy,full_precision,full_recall,full_f1,full_iou
+Sentinel1,Random Forest,50790400,0.7578,0.2766,0.6131,0.3812,0.2355
+Sentinel1,U-Net (PyTorch),50790400,0.7359,0.2673,0.6725,0.3826,0.2365
+Sentinel2,Random Forest,7847296,0.7975,0.4612,0.8451,0.5967,0.4252
+Sentinel2,U-Net (PyTorch),7847296,0.8303,0.5149,0.7404,0.6074,0.4362
